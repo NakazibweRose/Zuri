@@ -1,0 +1,86 @@
+{% load humanize %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="6">
+<title>{{ app_name }} · Impact dashboard</title>
+<style>
+  :root { --forest:#123B2A; --gold:#D6A64F; --sand:#F5F0E6; --charcoal:#202824; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--sand); color:var(--charcoal); }
+  header { background:var(--forest); color:#fff; padding:20px 28px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+  header h1 { margin:0; font-size:22px; } header a { color:var(--gold); margin-left:16px; text-decoration:none; }
+  main { padding:24px 28px; max-width:1200px; margin:0 auto; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px; }
+  .kpi { background:#fff; border-radius:14px; padding:18px 20px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  .kpi .label { font-size:13px; color:#5b655f; } .kpi .value { font-size:30px; font-weight:700; color:var(--forest); margin-top:4px; }
+  .kpi.hero { background:var(--forest); } .kpi.hero .label { color:#cfe0d6; } .kpi.hero .value { color:var(--gold); }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:20px; }
+  @media (max-width:900px) { .grid { grid-template-columns:1fr; } }
+  section { background:#fff; border-radius:14px; padding:16px 20px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  h2 { font-size:16px; margin:0 0 12px; color:var(--forest); }
+  table { width:100%; border-collapse:collapse; font-size:13px; } td, th { text-align:left; padding:6px 4px; border-bottom:1px solid #eee; vertical-align:top; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; }
+  .pending { background:#fff3d6; color:#8a5a00; } .confirmed { background:#dcf3e4; color:#11663a; } .rejected { background:#fde2e2; color:#8a1c1c; }
+  .muted { color:#6b746f; font-size:12px; } code { background:#f1ede4; padding:2px 6px; border-radius:6px; }
+  .feat span { display:inline-block; margin:2px 6px 2px 0; padding:2px 8px; border-radius:6px; font-size:12px; }
+  .on { background:#dcf3e4; } .off { background:#eee; color:#777; }
+</style>
+</head>
+<body>
+<header>
+  <h1>{{ app_name }} · Community impact (live)</h1>
+  <nav><a href="/">Traveller app</a><a href="/admin/">Admin</a></nav>
+</header>
+<main>
+  <div class="kpis">
+    <div class="kpi hero"><div class="label">Earned by community providers (confirmed, demo)</div><div class="value">UGX {{ stats.community_earnings_ugx|intcomma }}</div></div>
+    <div class="kpi"><div class="label">Booking requests</div><div class="value">{{ stats.bookings_total }}</div></div>
+    <div class="kpi"><div class="label">Confirmed</div><div class="value">{{ stats.bookings_by_status.confirmed|default:0 }}</div></div>
+    <div class="kpi"><div class="label">Bookable local providers</div><div class="value">{{ stats.providers }}</div></div>
+  </div>
+
+  <div class="grid">
+    <section>
+      <h2>Recent bookings</h2>
+      <table>
+        <tr><th>Ref</th><th>Stay</th><th>Date</th><th>Channel</th><th>Status</th></tr>
+        {% for b in stats.recent_bookings %}
+        <tr><td>#{{ b.ref }}</td><td>{{ b.accommodation_name }}</td><td>{{ b.check_in }}</td><td>{{ b.channel|upper }}</td>
+            <td><span class="pill {{ b.status }}">{{ b.status }}</span></td></tr>
+        {% empty %}<tr><td colspan="5" class="muted">No bookings yet — dial the USSD code or use the web app.</td></tr>{% endfor %}
+      </table>
+      <p class="muted">By channel: {% for k, v in stats.bookings_by_channel.items %}{{ k|upper }} {{ v }}{% if not forloop.last %} · {% endif %}{% empty %}–{% endfor %}</p>
+    </section>
+    <section>
+      <h2>SMS outbox / inbox</h2>
+      <table>
+        {% for s in stats.recent_sms %}
+        <tr><td class="muted">{{ s.direction }}</td><td>{{ s.to }}</td><td>{{ s.message|truncatechars:110 }}</td><td class="muted">{{ s.status }}</td></tr>
+        {% empty %}<tr><td class="muted">No SMS yet.</td></tr>{% endfor %}
+      </table>
+    </section>
+    <section>
+      <h2>SOS / help requests</h2>
+      <table>
+        {% for s in stats.sos_requests %}
+        <tr><td>{{ s.created_at }}</td><td>{{ s.phone }}</td><td>{{ s.channel|upper }}</td><td>{{ s.message|truncatechars:60 }}</td></tr>
+        {% empty %}<tr><td class="muted">None.</td></tr>{% endfor %}
+      </table>
+    </section>
+    <section>
+      <h2>Integrations</h2>
+      <div class="feat">
+        <span class="{% if features.sms %}on{% else %}off{% endif %}">Africa's Talking SMS ({{ features.at_environment }})</span>
+        <span class="{% if features.sunbird %}on{% else %}off{% endif %}">Sunbird AI (Luganda/Acholi voice)</span>
+        <span class="{% if features.llm %}on{% else %}off{% endif %}">LLM assistant</span>
+      </div>
+      <p class="muted">Callback URLs for the Africa's Talking dashboard:</p>
+      <p><code>{{ public_url }}/at/ussd</code><br><code>{{ public_url }}/at/sms</code><br><code>{{ public_url }}/at/voice</code></p>
+      <p class="muted">This page refreshes every 6 seconds.</p>
+    </section>
+  </div>
+</main>
+</body>
+</html>
