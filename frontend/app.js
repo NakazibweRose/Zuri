@@ -492,6 +492,13 @@ function rememberBooking(b, phone) {
 }
 
 async function flushQueue() {
+  const sos = ls.get('sos_queue', []);
+  if (sos.length && navigator.onLine) {
+    const left = [];
+    for (const item of sos) { try { await api('/api/sos', { json: item }); } catch { left.push(item); } }
+    ls.set('sos_queue', left);
+    if (left.length < sos.length) toast('🆘 ' + t('safety.sos_sent'), 8000);
+  }
   const q = ls.get('queue', []);
   if (!q.length || !navigator.onLine) return;
   const remaining = [];
@@ -586,8 +593,18 @@ async function viewSafety() {
     const f = new FormData(e.target);
     const payload = { phone: f.get('phone'), message: f.get('message'), lang: S.lang };
     const send = async () => {
-      try { await api('/api/sos', { json: payload }); } catch { /* still show numbers */ }
-      $('#sos-out').innerHTML = `<div class="notice warn"><strong>${esc(t('safety.sos_sent'))}</strong></div>${emergencyBlock()}`;
+      let sent = false;
+      if (navigator.onLine) {
+        try { await api('/api/sos', { json: payload }); sent = true; } catch { sent = false; }
+      }
+      if (!sent) { // never claim it was sent: queue it and push the traveller to call / SMS
+        const q = ls.get('sos_queue', []); q.push({ ...payload, at: Date.now() }); ls.set('sos_queue', q);
+      }
+      const smsNo = S.config?.sos_sms_number;
+      $('#sos-out').innerHTML = sent
+        ? `<div class="notice warn"><strong>${esc(t('safety.sos_sent'))}</strong></div>${emergencyBlock()}`
+        : `<div class="notice err"><strong>${esc(t('safety.sos_offline'))}</strong></div>${emergencyBlock()}
+           ${smsNo ? `<p><a class="btn danger" href="sms:${esc(smsNo)}?body=${encodeURIComponent('HELP ' + (payload.message || '') + (payload.lat ? ' @' + payload.lat.toFixed(5) + ',' + payload.lng.toFixed(5) : ''))}">✉️ ${esc(t('safety.sos_sms'))}</a></p>` : ''}`;
     };
     if (f.get('loc') && navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(p => { payload.lat = p.coords.latitude; payload.lng = p.coords.longitude; send(); }, send, { timeout: 6000 });

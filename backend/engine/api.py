@@ -135,6 +135,7 @@ def handle(repo, method, path, query=None, body=b"", content_type="", headers=No
             return _json(200, {"ok": True, "app": config.app_name()})
         if path == "/api/config":
             return _json(200, {"app_name": config.app_name(), "languages": i18n.LANGUAGES,
+                               "sos_sms_number": config.get("SOS_SMS_NUMBER"),
                                "review_status": i18n.REVIEW_STATUS, "features": features(),
                                "emergency_contacts": repo.emergency_contacts(),
                                "popular_tags": [{"tag": t, "label": label(t, lang),

@@ -1,11 +1,11 @@
 /* Echo Trail service worker — offline support.
- * - App shell is pre-cached on install.
+ * - App shell is pre-cached on install and refreshed from the network when online.
  * - GET /api/* is network-first; the last good response is cached and served
  *   offline with header X-Echo-Cache: offline (the UI labels it as saved info).
  * - POST requests (bookings, questions) are never cached; the app queues
  *   bookings itself and never shows them as confirmed until the server says so.
  */
-const VERSION = 'echotrail-v1';
+const VERSION = 'echotrail-v2';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest',
   '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
 const API_CACHE = VERSION + '-api';
@@ -49,16 +49,16 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // App shell: cache-first, fall back to index.html for client-side routes.
+  // App shell: network-first (always the latest code when online), cache when offline.
   event.respondWith((async () => {
-    const hit = await caches.match(req);
-    if (hit) return hit;
     try {
       const res = await fetch(req);
-      if (res.ok && url.pathname.match(/\.(css|js|svg|png|webmanifest)$/)) (await caches.open(VERSION)).put(req, res.clone());
+      if (res.ok && (url.pathname === '/' || url.pathname.match(/\.(html|css|js|svg|png|webmanifest)$/))) {
+        (await caches.open(VERSION)).put(req, res.clone());
+      }
       return res;
     } catch {
-      return (await caches.match('/index.html')) || Response.error();
+      return (await caches.match(req)) || (await caches.match('/index.html')) || Response.error();
     }
   })());
 });
