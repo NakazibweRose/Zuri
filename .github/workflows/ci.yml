@@ -1,0 +1,23 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Engine tests (no Django)
+        run: python -m unittest discover -s engine/tests -t . -v
+      - name: Django tests
+        env:
+          SECRET_KEY: ci-only
+        run: |
+          python manage.py makemigrations tourism
+          python manage.py check
+          python manage.py test tourism -v 2
