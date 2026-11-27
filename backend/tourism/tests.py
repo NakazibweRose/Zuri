@@ -52,5 +52,23 @@ class EchoTrailDjangoTests(TestCase):
             content_type="application/json")
         self.assertEqual(r.status_code, 201, r.content)
 
+    def test_transport_request_and_review(self):
+        from datetime import date as _d
+        r = self.client.post("/api/services/request", data=json.dumps({
+            "provider_id": 201, "phone": "0772000010", "name": "Kato",
+            "date": (_d.today() + timedelta(days=3)).isoformat(), "pickup": "Entebbe airport"}),
+            content_type="application/json")
+        self.assertEqual(r.status_code, 201, r.content)
+        ref = r.json()["ref"]
+        from .models import ServiceRequest
+        req = ServiceRequest.objects.get(ref=ref)
+        sms_inbound.handle(REPO, req.provider_phone, f"YES {ref}")
+        r = self.client.post("/api/reviews", data=json.dumps({"ref": ref, "phone": "0772000010", "rating": 5}),
+                             content_type="application/json")
+        self.assertEqual(r.status_code, 201, r.content)
+        d = self.client.get("/api/destinations/kidepo-valley-np").json()
+        pearl = next(p for p in d["transport"] if p["id"] == 201)
+        self.assertEqual(pearl["rating_count"], 1)
+
     def test_admin_requires_login(self):
         self.assertEqual(self.client.get("/dashboard/").status_code, 302)

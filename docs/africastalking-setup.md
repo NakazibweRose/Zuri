@@ -48,4 +48,4 @@ Luganda, Acholi and Kiswahili prompts use Sunbird text-to-speech (`<Play>`). Oth
 ## Troubleshooting
 * **USSD says "connection problem":** your server took longer than ~10 s or ngrok changed. Run locally with ngrok; don't use a free host that sleeps.
 * **No SMS:** check the SMS log in `/admin` or `/dashboard/`. A status of `logged-only` means `AT_API_KEY` isn't set.
-* **Voice question never answered:** the Sunbird token expired, or the recording URL isn't reachable. Check the server logs.
+* **Voice question never answered:** run `python -m engine.check_services` (Sunbird token), and check the server logs.

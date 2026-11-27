@@ -6,7 +6,7 @@
 ## Before you go on stage (checklist)
 - [ ] Server running and reachable through ngrok; the `PUBLIC_BASE_URL` in `.env` matches.
 - [ ] `/api/health` returns `ok`; run `python manage.py seed_demo --reset` for clean data.
-- [ ] Sunbird token refreshed today (it expires after about 7 days). Test one Luganda voice question.
+- [ ] `python -m engine.check_services` shows ✓ for Africa's Talking and Sunbird. Test one Luganda voice question.
 - [ ] Do one full rehearsal: USSD booking → host replies YES → traveller SMS → dashboard updates.
 - [ ] Browser zoom at 125%. Phone notifications on, other apps silenced.
 - [ ] Backup: screen recording of the full flow, plus `python -m engine.liteserver` in case Django fails.

@@ -4,7 +4,9 @@ from django.db import models
 
 
 def _iso(value):
-    return value.isoformat() if value else None
+    if not value:
+        return None
+    return value.isoformat() if hasattr(value, "isoformat") else str(value)
 
 
 class Destination(models.Model):
@@ -36,13 +38,17 @@ class Destination(models.Model):
     est_daily_cost_ugx = models.PositiveIntegerField(null=True, blank=True)
     sources = models.JSONField(default=list, blank=True)
     image_url = models.URLField(blank=True)
+    site_contact_name = models.CharField(max_length=120, blank=True,
+                                         help_text="Site manager / visitor centre for enquiries the assistant can't answer.")
+    site_contact_phone = models.CharField(max_length=20, blank=True, help_text="Only a number confirmed by the site.")
     is_demo = models.BooleanField(default=False)
     is_published = models.BooleanField(default=True)
 
     FIELDS = ["slug", "name", "icon", "region", "district", "nearest_town", "lat", "lng", "tags", "summary",
               "summary_i18n", "description", "activities", "wildlife", "best_time", "hours", "fees",
               "how_to_get_there", "accessibility", "protocols", "budget_level", "family_friendly", "min_days",
-              "est_daily_cost_ugx", "sources", "image_url", "is_demo", "is_published"]
+              "est_daily_cost_ugx", "sources", "image_url", "site_contact_name", "site_contact_phone", "is_demo",
+              "is_published"]
 
     class Meta:
         ordering = ["name"]
@@ -89,25 +95,99 @@ class Accommodation(models.Model):
                 "provider_phone": self.provider_phone, "is_demo": self.is_demo}
 
 
-class Guide(models.Model):
-    destination = models.ForeignKey(Destination, null=True, blank=True, on_delete=models.SET_NULL, related_name="guides")
-    name = models.CharField(max_length=120)
+class ServiceProvider(models.Model):
+    """Local guides, transport and security/health contacts, with verification details."""
+    KINDS = [("guide", "Local guide"), ("transport", "Transport"), ("security", "Security / escort"), ("health", "Health facility")]
+
+    kind = models.CharField(max_length=12, choices=KINDS, default="guide")
+    name = models.CharField(max_length=160)
+    destinations = models.ManyToManyField(Destination, blank=True, related_name="providers",
+                                          help_text="Leave empty for nationwide coverage.")
     languages = models.JSONField(default=list, blank=True)
-    phone = models.CharField(max_length=20, blank=True)
-    price_per_day_ugx = models.PositiveIntegerField(null=True, blank=True)
-    bio = models.TextField(blank=True)
+    description = models.TextField(blank=True)
+    vehicle = models.CharField(max_length=120, blank=True, help_text="Transport only")
+    capacity = models.PositiveSmallIntegerField(null=True, blank=True)
+    price_from_ugx = models.PositiveIntegerField(null=True, blank=True)
+    price_unit = models.CharField(max_length=40, blank=True, help_text='e.g. "per day", "per trip"')
+    phone = models.CharField(max_length=20, blank=True,
+                             help_text="Receives request SMS (bookable) or is shown publicly (official numbers).")
+    bookable = models.BooleanField(default=True, help_text="Travellers can request this provider by SMS.")
     verified = models.BooleanField(default=False)
+    verified_by = models.CharField(max_length=200, blank=True, help_text="Body that issued/confirmed the licence, e.g. UWA, UTB, USAGA.")
+    licence_no = models.CharField(max_length=80, blank=True)
+    verified_on = models.DateField(null=True, blank=True)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
-                             related_name="guide_profiles")
+                             related_name="service_profiles")
     is_demo = models.BooleanField(default=False)
 
+    class Meta:
+        ordering = ["kind", "name"]
+
     def __str__(self):
-        return self.name
+        return f"{self.get_kind_display()}: {self.name}"
 
     def to_dict(self):
-        return {"id": self.id, "destination": self.destination.slug if self.destination_id else None,
-                "name": self.name, "languages": self.languages, "phone": self.phone,
-                "price_per_day_ugx": self.price_per_day_ugx, "verified": self.verified, "is_demo": self.is_demo}
+        return {"id": self.id, "kind": self.kind, "name": self.name,
+                "destinations": [d.slug for d in self.destinations.all()], "languages": self.languages,
+                "description": self.description, "vehicle": self.vehicle, "capacity": self.capacity,
+                "price_from_ugx": self.price_from_ugx, "price_unit": self.price_unit, "phone": self.phone,
+                "bookable": self.bookable, "verified": self.verified, "verified_by": self.verified_by,
+                "licence_no": self.licence_no, "verified_on": _iso(self.verified_on), "is_demo": self.is_demo}
+
+
+class ServiceRequest(models.Model):
+    STATUS = [("pending", "Pending"), ("confirmed", "Confirmed"), ("rejected", "Rejected"), ("cancelled", "Cancelled")]
+
+    ref = models.CharField(max_length=10, unique=True)
+    provider = models.ForeignKey(ServiceProvider, on_delete=models.CASCADE, related_name="requests")
+    provider_name = models.CharField(max_length=160)
+    kind = models.CharField(max_length=12)
+    provider_phone = models.CharField(max_length=20, blank=True)
+    traveler_name = models.CharField(max_length=80, blank=True)
+    traveler_phone = models.CharField(max_length=20)
+    date = models.DateField()
+    pickup = models.CharField(max_length=120, blank=True)
+    notes = models.TextField(blank=True)
+    people = models.PositiveSmallIntegerField(default=1)
+    destination = models.CharField(max_length=80, blank=True)
+    related_booking = models.CharField(max_length=10, blank=True)
+    status = models.CharField(max_length=10, choices=STATUS, default="pending")
+    channel = models.CharField(max_length=10, default="web")
+    lang = models.CharField(max_length=5, default="en")
+    price_from_ugx = models.PositiveIntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"#{self.ref} {self.provider_name}"
+
+    def to_dict(self):
+        return {"ref": self.ref, "provider_id": self.provider_id, "provider_name": self.provider_name, "kind": self.kind,
+                "provider_phone": self.provider_phone, "traveler_name": self.traveler_name,
+                "traveler_phone": self.traveler_phone, "date": _iso(self.date), "pickup": self.pickup,
+                "notes": self.notes, "people": self.people, "destination": self.destination,
+                "related_booking": self.related_booking, "status": self.status, "channel": self.channel,
+                "lang": self.lang, "price_from_ugx": self.price_from_ugx, "created_at": _iso(self.created_at)}
+
+
+class Review(models.Model):
+    """Only travellers with a CONFIRMED request can leave one (enforced in engine/services.py)."""
+    provider = models.ForeignKey(ServiceProvider, on_delete=models.CASCADE, related_name="reviews")
+    request_ref = models.CharField(max_length=10, unique=True)
+    rating = models.PositiveSmallIntegerField()
+    comment = models.TextField(blank=True)
+    traveler_phone = models.CharField(max_length=20)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def to_dict(self):
+        return {"provider_id": self.provider_id, "request_ref": self.request_ref, "rating": self.rating,
+                "comment": self.comment, "traveler_phone": self.traveler_phone, "created_at": _iso(self.created_at)}
 
 
 class SafetyAlert(models.Model):

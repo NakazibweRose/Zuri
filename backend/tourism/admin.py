@@ -10,9 +10,10 @@ Roles (created by `python manage.py setup_roles`):
 from django.contrib import admin, messages
 
 from engine import bookings as booking_service
+from engine import services as service_logic
 
-from .models import (Accommodation, Booking, Destination, Guide, PhonePreference, SafetyAlert, SmsLog,
-                     SosRequest)
+from .models import (Accommodation, Booking, Destination, PhonePreference, Review, SafetyAlert, ServiceProvider,
+                     ServiceRequest, SmsLog, SosRequest)
 from .repo import REPO
 
 
@@ -74,14 +75,59 @@ class BookingAdmin(admin.ModelAdmin):
         self._respond(request, queryset, False)
 
 
-@admin.register(Guide)
-class GuideAdmin(admin.ModelAdmin):
-    list_display = ("name", "destination", "price_per_day_ugx", "verified", "is_demo")
-    list_filter = ("verified", "destination")
+@admin.register(ServiceProvider)
+class ServiceProviderAdmin(admin.ModelAdmin):
+    list_display = ("name", "kind", "verified", "verified_by", "licence_no", "verified_on", "bookable", "is_demo")
+    list_filter = ("kind", "verified", "bookable", "is_demo", "destinations")
+    search_fields = ("name", "licence_no", "verified_by")
+    filter_horizontal = ("destinations",)
+    fieldsets = (
+        (None, {"fields": ("kind", "name", "destinations", "languages", "description", "user", "is_demo")}),
+        ("Service & price", {"fields": ("vehicle", "capacity", "price_from_ugx", "price_unit", "phone", "bookable")}),
+        ("Verification (only tick 'verified' after checking the licence with the issuing body)",
+         {"fields": ("verified", "verified_by", "licence_no", "verified_on")}),
+    )
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)
         return qs if _full_access(request) else qs.filter(user=request.user)
+
+    def get_readonly_fields(self, request, obj=None):
+        # Providers can edit their profile but cannot verify themselves.
+        return () if _full_access(request) else ("verified", "verified_by", "licence_no", "verified_on")
+
+
+@admin.register(ServiceRequest)
+class ServiceRequestAdmin(admin.ModelAdmin):
+    list_display = ("ref", "provider_name", "kind", "traveler_name", "traveler_phone", "date", "pickup", "status", "created_at")
+    list_filter = ("kind", "status")
+    search_fields = ("ref", "traveler_phone", "provider_name")
+    actions = ["confirm_and_notify", "decline_and_notify"]
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        return qs if _full_access(request) else qs.filter(provider__user=request.user)
+
+    def _respond(self, request, queryset, accept):
+        done = 0
+        for r in queryset.filter(status="pending"):
+            service_logic.respond(REPO, ref=r.ref, from_phone=r.provider_phone, accept=accept)
+            done += 1
+        self.message_user(request, f"{done} request(s) updated and traveller notified by SMS.", messages.SUCCESS)
+
+    @admin.action(description="Confirm selected requests (sends SMS)")
+    def confirm_and_notify(self, request, queryset):
+        self._respond(request, queryset, True)
+
+    @admin.action(description="Decline selected requests (sends SMS)")
+    def decline_and_notify(self, request, queryset):
+        self._respond(request, queryset, False)
+
+
+@admin.register(Review)
+class ReviewAdmin(admin.ModelAdmin):
+    list_display = ("provider", "rating", "request_ref", "created_at", "comment")
+    list_filter = ("rating",)
 
 
 @admin.register(SafetyAlert)

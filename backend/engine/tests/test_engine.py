@@ -11,7 +11,7 @@ for var in ("LLM_PROVIDER", "LLM_API_KEY", "SUNBIRD_TOKEN", "AT_API_KEY", "PUBLI
     os.environ.pop(var, None)
 os.environ["DEMO_PROVIDER_PHONE"] = "+256700111222"
 
-from engine import api, bookings, i18n, planner, qa, recommender, sms_inbound, ussd, voice  # noqa: E402
+from engine import api, bookings, i18n, lexicon, planner, qa, recommender, services, sms_inbound, translate, ussd, voice  # noqa: E402
 from engine.repo import MemoryRepo, parse_date  # noqa: E402
 
 TRAVELLER = "+256772000001"
@@ -275,6 +275,107 @@ class ApiTests(unittest.TestCase):
         s, st = self.call("GET", "/api/stats")
         self.assertEqual(s, 200)
         self.assertIn("community_earnings_ugx", st)
+
+
+class ServiceTests(unittest.TestCase):
+    def setUp(self):
+        self.repo = MemoryRepo()
+        self.day = (date.today() + timedelta(days=4)).isoformat()
+
+    def test_every_destination_has_a_guide_and_transport_or_route(self):
+        for d in self.repo.destinations():
+            kinds = {p["kind"] for p in services.list_for(self.repo, d["slug"])}
+            self.assertIn("guide", kinds, d["slug"])
+            self.assertIn("transport", kinds, d["slug"])
+            self.assertIn("security", kinds, d["slug"])
+
+    def test_trust_view_hides_private_phone_but_shows_official(self):
+        items = services.list_for(self.repo, "queen-elizabeth-np")
+        police = next(p for p in items if p["id"] == 1)
+        self.assertEqual(police["public_phone"], "999")
+        guide = next(p for p in items if p["kind"] == "guide")
+        self.assertIsNone(guide["public_phone"])
+        self.assertNotIn("phone", guide)
+        self.assertTrue(items[0]["verified"])  # verified first
+
+    def test_request_confirm_review_flow(self):
+        r = services.request(self.repo, provider_id=201, traveler_phone="0772000020", date_str=self.day,
+                             pickup="Entebbe airport")
+        self.assertEqual(len(r["ref"]), 5)
+        with self.assertRaises(services.ServiceError) as cm:  # can't review before confirmation
+            services.review(self.repo, ref=r["ref"], phone="0772000020", rating=5)
+        self.assertEqual(cm.exception.code, "not_confirmed")
+        out = sms_inbound.handle(self.repo, PROVIDER, f"YES {r['ref']}", send=False)
+        self.assertIn("CONFIRMED", out["reply"])
+        with self.assertRaises(services.ServiceError):  # a stranger can't review
+            services.review(self.repo, ref=r["ref"], phone="0772999999", rating=1)
+        services.review(self.repo, ref=r["ref"], phone="0772000020", rating=4, comment="On time")
+        with self.assertRaises(services.ServiceError):  # only once
+            services.review(self.repo, ref=r["ref"], phone="0772000020", rating=5)
+        pearl = next(p for p in services.list_for(self.repo, kind="transport") if p["id"] == 201)
+        self.assertEqual((pearl["rating_avg"], pearl["rating_count"]), (4.0, 1))
+
+    def test_official_contacts_not_bookable(self):
+        with self.assertRaises(services.ServiceError):
+            services.request(self.repo, provider_id=1, traveler_phone=TRAVELLER, date_str=self.day)
+
+    def test_booking_with_transport_via_api(self):
+        body = json.dumps({"accommodation_id": 104, "phone": "0772000030", "name": "Ana", "check_in": self.day,
+                           "transport": {"provider_id": 204, "pickup": "Kasese town"}}).encode()
+        status, _, text = api.handle(self.repo, "POST", "/api/bookings", {}, body, "application/json")
+        data = json.loads(text)
+        self.assertEqual(status, 201, data)
+        self.assertEqual(data["transport"]["related_booking"], data["ref"])
+
+
+class QAHonestyTests(unittest.TestCase):
+    def setUp(self):
+        self.repo = MemoryRepo()
+
+    def test_known_for(self):
+        res = qa.answer(self.repo, "queen-elizabeth-np", "what is queen elizabeth known for")
+        self.assertEqual(res["intents"][0], "overview")
+        self.assertIn("Kazinga", res["answer"])
+
+    def test_specific_question_not_hijacked_by_what_is(self):
+        self.assertEqual(qa.answer(self.repo, "sipi-falls", "what is the best time to visit")["intents"], ["best_time"])
+
+    def test_unknown_question_is_honest(self):
+        res = qa.answer(self.repo, "sipi-falls", "who won the football yesterday")
+        self.assertIn("couldn't find a specific answer", res["answer"])
+
+    def test_no_live_weather_claims(self):
+        self.assertIn("don't have live weather", qa.answer(self.repo, "sipi-falls", "weather tomorrow?")["answer"])
+
+    def test_transport_and_guides_show_trust(self):
+        ans = qa.answer(self.repo, "queen-elizabeth-np", "can I get a driver and a guide?")["answer"]
+        self.assertIn("Rwenzori Special Hire", ans)
+        self.assertIn("verified", ans)
+
+
+class SavedTranslationTests(unittest.TestCase):
+    def setUp(self):
+        translate._load()
+        self.snapshot = dict(translate._cache)
+
+    def tearDown(self):
+        translate._cache.clear()
+        translate._cache.update(self.snapshot)
+
+    def test_saved_translations_used_everywhere_without_any_api(self):
+        translate._cache[(i18n.STRINGS["en"]["plan.title"], "ach", "en")] = ("Yub wot", "saved")
+        translate._cache[("Waterfalls", "ach", "en")] = ("Pii ma lwer", "saved")
+        kidepo = MemoryRepo().destination("kidepo-valley-np")
+        translate._cache[(kidepo["summary"], "ach", "en")] = ("Kidepo (ach)", "saved")
+        self.assertEqual(i18n.t("ach", "plan.title"), "Yub wot")
+        b = i18n.bundle("ach")
+        self.assertIn("plan.title", b["machine_keys"])
+        self.assertEqual(lexicon.label("waterfall", "ach"), "Pii ma lwer")
+        self.assertEqual(recommender.localized_summary(kidepo, "ach"), ("Kidepo (ach)", True))
+
+    def test_placeholder_guard(self):
+        self.assertTrue(translate.placeholders_ok("Hi {app} #{ref}", "Wajoli {app} #{ref}"))
+        self.assertFalse(translate.placeholders_ok("Hi {app}", "Wajoli app"))
 
 
 class MiscTests(unittest.TestCase):

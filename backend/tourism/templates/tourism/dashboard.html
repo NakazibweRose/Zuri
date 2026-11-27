@@ -62,6 +62,16 @@
       </table>
     </section>
     <section>
+      <h2>Guide / transport / escort requests ({{ stats.service_requests_total }})</h2>
+      <table>
+        <tr><th>Ref</th><th>Provider</th><th>Type</th><th>Date</th><th>Status</th></tr>
+        {% for r in stats.recent_service_requests %}
+        <tr><td>#{{ r.ref }}</td><td>{{ r.provider_name }}</td><td>{{ r.kind }}</td><td>{{ r.date }}</td>
+            <td><span class="pill {{ r.status }}">{{ r.status }}</span></td></tr>
+        {% empty %}<tr><td colspan="5" class="muted">No requests yet.</td></tr>{% endfor %}
+      </table>
+    </section>
+    <section>
       <h2>SOS / help requests</h2>
       <table>
         {% for s in stats.sos_requests %}

@@ -5,7 +5,7 @@
  * - POST requests (bookings, questions) are never cached; the app queues
  *   bookings itself and never shows them as confirmed until the server says so.
  */
-const VERSION = 'echotrail-v3';
+const VERSION = 'echotrail-v4';
 const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest',
   '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
 const API_CACHE = VERSION + '-api';

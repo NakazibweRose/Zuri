@@ -552,16 +552,113 @@ ACCOMMODATIONS = [
      "amenities": ["Parking", "Breakfast"], "description": "DEMO listing."},
 ]
 
-# Fictional demo guides (community guides).
-GUIDES = [
-    {"id": 1, "destination": "kidepo-valley-np", "name": "Joseph L. (Demo guide)", "languages": ["English", "Ngakarimojong"], "price_per_day_ugx": 100000, "is_demo": True},
-    {"id": 2, "destination": "murchison-falls-np", "name": "Grace A. (Demo guide)", "languages": ["English", "Acholi"], "price_per_day_ugx": 100000, "is_demo": True},
-    {"id": 3, "destination": "bwindi-np", "name": "Moses T. (Demo guide)", "languages": ["English", "Rukiga"], "price_per_day_ugx": 120000, "is_demo": True},
-    {"id": 4, "destination": "sipi-falls", "name": "Sarah C. (Demo guide)", "languages": ["English", "Kupsabiny"], "price_per_day_ugx": 60000, "is_demo": True},
-    {"id": 5, "destination": "jinja-source-of-the-nile", "name": "Ivan K. (Demo guide)", "languages": ["English", "Lusoga", "Luganda"], "price_per_day_ugx": 80000, "is_demo": True},
-    {"id": 6, "destination": "mabamba-swamp", "name": "Robert S. (Demo guide)", "languages": ["English", "Luganda"], "price_per_day_ugx": 60000, "is_demo": True},
-    {"id": 7, "destination": "kasubi-tombs", "name": "Aisha N. (Demo guide)", "languages": ["English", "Luganda", "Kiswahili"], "price_per_day_ugx": 60000, "is_demo": True},
-    {"id": 8, "destination": "pian-upe-wr", "name": "Peter M. (Demo guide)", "languages": ["English", "Pokot"], "price_per_day_ugx": 70000, "is_demo": True},
+# ---------------------------------------------------------------------------
+# Service providers: local guides, transport and security/health contacts.
+#
+# Trust model shown to travellers:
+#   * verified=True only when an admin has checked a licence/registration with
+#     the named body (verified_by + licence_no + verified_on).
+#   * Ratings come ONLY from travellers with a confirmed request (no seeded reviews).
+#   * Every provider marked is_demo=True is FICTIONAL. Their "verification" is an
+#     example of what a verified record looks like and says so in verified_by.
+# `destinations` = slugs the provider covers; empty list = nationwide.
+# ---------------------------------------------------------------------------
+DEMO_CHECK = "DEMO record — example of an admin verification (not a real licence)"
+
+PROVIDERS = [
+    # ---- Official / national (real, info-only)
+    {"id": 1, "kind": "security", "name": "Uganda Police — national emergency line", "destinations": [],
+     "phone": "999", "description": "Police and general emergencies, nationwide. 112 also works on mobile networks.",
+     "languages": ["English", "Luganda", "Kiswahili"], "verified": True, "verified_by": "Uganda Police Force (public emergency number)",
+     "is_demo": False, "bookable": False},
+    {"id": 2, "kind": "security", "name": "UWA rangers at the park headquarters", "destinations": [
+        "kidepo-valley-np", "murchison-falls-np", "queen-elizabeth-np", "bwindi-np", "lake-mburo-np", "pian-upe-wr"],
+     "phone": "", "description": "Armed Uganda Wildlife Authority rangers escort walks and respond to incidents in protected areas. Ask at the park gate or headquarters.",
+     "languages": ["English"], "verified": True, "verified_by": "Uganda Wildlife Authority (public role; no direct number listed)",
+     "is_demo": False, "bookable": False},
+
+    # ---- Local guides (fictional demo records)
+    {"id": 101, "kind": "guide", "name": "Joseph L. — Karamoja community guide", "destinations": ["kidepo-valley-np", "pian-upe-wr"],
+     "languages": ["English", "Ngakarimojong", "Kiswahili"], "price_from_ugx": 100000, "price_unit": "per day",
+     "description": "Wildlife spotting and Karamojong homestead visits. Flexible start times; half-day or full-day.",
+     "verified": True, "verified_by": DEMO_CHECK, "licence_no": "DEMO-G-101", "verified_on": "2026-11-01", "is_demo": True, "bookable": True},
+    {"id": 102, "kind": "guide", "name": "Grace A. — Nile & savannah guide", "destinations": ["murchison-falls-np", "ziwa-rhino-sanctuary"],
+     "languages": ["English", "Acholi", "Luganda"], "price_from_ugx": 100000, "price_unit": "per day",
+     "description": "Boat-trip and game-drive guiding; birding at the delta. Can meet you at Paraa or Masindi.",
+     "verified": True, "verified_by": DEMO_CHECK, "licence_no": "DEMO-G-102", "verified_on": "2026-11-01", "is_demo": True, "bookable": True},
+    {"id": 103, "kind": "guide", "name": "Brian K. — Queen Elizabeth & crater lakes guide", "destinations": ["queen-elizabeth-np"],
+     "languages": ["English", "Lukonzo", "Runyankole", "Kiswahili"], "price_from_ugx": 100000, "price_unit": "per day",
+     "description": "Kazinga Channel, Ishasha lions and the crater lakes. Morning or afternoon drives.",
+     "verified": True, "verified_by": DEMO_CHECK, "licence_no": "DEMO-G-103", "verified_on": "2026-11-01", "is_demo": True, "bookable": True},
+    {"id": 104, "kind": "guide", "name": "Moses T. — Bwindi forest guide", "destinations": ["bwindi-np", "lake-bunyonyi"],
+     "languages": ["English", "Rukiga", "Luganda"], "price_from_ugx": 120000, "price_unit": "per day",
+     "description": "Forest walks, Batwa community visits and Lake Bunyonyi canoe trips. Gorilla permits are booked separately with UWA.",
+     "verified": False, "is_demo": True, "bookable": True},
+    {"id": 105, "kind": "guide", "name": "Esther N. — Lake Mburo walking guide", "destinations": ["lake-mburo-np"],
+     "languages": ["English", "Runyankole", "Luganda"], "price_from_ugx": 80000, "price_unit": "per day",
+     "description": "Walking and cycling safaris with rangers; family-friendly pace.",
+     "verified": True, "verified_by": DEMO_CHECK, "licence_no": "DEMO-G-105", "verified_on": "2026-11-01", "is_demo": True, "bookable": True},
+    {"id": 106, "kind": "guide", "name": "Sarah C. — Sipi Falls hiking guide", "destinations": ["sipi-falls"],
+     "languages": ["English", "Kupsabiny", "Luganda"], "price_from_ugx": 60000, "price_unit": "per day",
+     "description": "Three-falls hike and coffee tour. Can shorten the route for children or older travellers.",
+     "verified": True, "verified_by": DEMO_CHECK, "licence_no": "DEMO-G-106", "verified_on": "2026-11-01", "is_demo": True, "bookable": True},
+    {"id": 107, "kind": "guide", "name": "Ivan K. — Jinja adventure guide", "destinations": ["jinja-source-of-the-nile"],
+     "languages": ["English", "Lusoga", "Luganda"], "price_from_ugx": 80000, "price_unit": "per day",
+     "description": "Helps you pick licensed rafting/bungee operators and runs Source-of-the-Nile boat trips.",
+     "verified": False, "is_demo": True, "bookable": True},
+    {"id": 108, "kind": "guide", "name": "Robert S. — Mabamba shoebill guide", "destinations": ["mabamba-swamp", "entebbe-botanical-gardens"],
+     "languages": ["English", "Luganda"], "price_from_ugx": 60000, "price_unit": "per trip",
+     "description": "Early-morning canoe birding; binoculars provided.",
+     "verified": True, "verified_by": DEMO_CHECK, "licence_no": "DEMO-G-108", "verified_on": "2026-11-01", "is_demo": True, "bookable": True},
+    {"id": 109, "kind": "guide", "name": "Aisha N. — Kampala heritage guide", "destinations": ["kasubi-tombs", "ndere-cultural-centre"],
+     "languages": ["English", "Luganda", "Kiswahili", "Arabic"], "price_from_ugx": 60000, "price_unit": "per day",
+     "description": "Buganda history, Kasubi Tombs and an evening at Ndere. Weekend availability.",
+     "verified": True, "verified_by": DEMO_CHECK, "licence_no": "DEMO-G-109", "verified_on": "2026-11-01", "is_demo": True, "bookable": True},
+    {"id": 110, "kind": "guide", "name": "Peter M. — Pian Upe ranger-guide", "destinations": ["pian-upe-wr"],
+     "languages": ["English", "Pokot"], "price_from_ugx": 70000, "price_unit": "per day",
+     "description": "Ostrich and roan antelope tracking; Pokot cultural visits.",
+     "verified": False, "is_demo": True, "bookable": True},
+    {"id": 111, "kind": "guide", "name": "Fiona B. — Ssese Islands guide", "destinations": ["ssese-islands"],
+     "languages": ["English", "Luganda"], "price_from_ugx": 60000, "price_unit": "per day",
+     "description": "Forest walks, fishing villages and ferry logistics.",
+     "verified": False, "is_demo": True, "bookable": True},
+
+    # ---- Transport (fictional demo records, except the public ferry info)
+    {"id": 201, "kind": "transport", "name": "Pearl 4x4 Safari Hire (Demo)", "destinations": [],
+     "vehicle": "4x4 Land Cruiser with driver-guide", "capacity": 6, "price_from_ugx": 450000, "price_unit": "per day incl. driver",
+     "languages": ["English", "Luganda", "Kiswahili"], "description": "Nationwide self-drive or with a driver. Pick-up in Kampala or Entebbe.",
+     "verified": True, "verified_by": DEMO_CHECK, "licence_no": "DEMO-T-201", "verified_on": "2026-11-01", "is_demo": True, "bookable": True},
+    {"id": 202, "kind": "transport", "name": "Entebbe Airport Transfers (Demo)", "destinations": [
+        "entebbe-botanical-gardens", "mabamba-swamp", "kasubi-tombs", "ndere-cultural-centre", "jinja-source-of-the-nile", "ssese-islands"],
+     "vehicle": "Saloon car / minivan", "capacity": 7, "price_from_ugx": 120000, "price_unit": "per trip",
+     "languages": ["English", "Luganda"], "description": "Airport, Kampala and Entebbe transfers; meets ferries at Nakiwogo.",
+     "verified": True, "verified_by": DEMO_CHECK, "licence_no": "DEMO-T-202", "verified_on": "2026-11-01", "is_demo": True, "bookable": True},
+    {"id": 203, "kind": "transport", "name": "Jinja Riverside Boda & Taxi (Demo)", "destinations": ["jinja-source-of-the-nile"],
+     "vehicle": "Boda boda (with helmet) or taxi", "capacity": 4, "price_from_ugx": 15000, "price_unit": "per trip",
+     "languages": ["English", "Lusoga", "Luganda"], "description": "Short trips around Jinja. Helmets provided on every boda ride.",
+     "verified": False, "is_demo": True, "bookable": True},
+    {"id": 204, "kind": "transport", "name": "Rwenzori Special Hire (Demo)", "destinations": ["queen-elizabeth-np", "bwindi-np", "lake-bunyonyi", "lake-mburo-np"],
+     "vehicle": "Special hire car / 4x4", "capacity": 5, "price_from_ugx": 250000, "price_unit": "per day",
+     "languages": ["English", "Runyankole", "Rukiga"], "description": "Kasese, Mbarara and Kabale pick-ups; transfers between parks.",
+     "verified": True, "verified_by": DEMO_CHECK, "licence_no": "DEMO-T-204", "verified_on": "2026-11-01", "is_demo": True, "bookable": True},
+    {"id": 205, "kind": "transport", "name": "Karamoja 4x4 Transfers (Demo)", "destinations": ["kidepo-valley-np", "pian-upe-wr"],
+     "vehicle": "4x4 with experienced northern-roads driver", "capacity": 6, "price_from_ugx": 500000, "price_unit": "per day",
+     "languages": ["English", "Ngakarimojong", "Acholi"], "description": "Gulu, Kitgum, Moroto and Mbale pick-ups. Carries extra fuel and water.",
+     "verified": False, "is_demo": True, "bookable": True},
+    {"id": 206, "kind": "transport", "name": "Mbale–Sipi Shuttle (Demo)", "destinations": ["sipi-falls", "pian-upe-wr"],
+     "vehicle": "Minivan", "capacity": 10, "price_from_ugx": 40000, "price_unit": "per seat",
+     "languages": ["English", "Lugisu", "Kupsabiny"], "description": "Daily shared shuttle from Mbale taxi park to Sipi.",
+     "verified": False, "is_demo": True, "bookable": True},
+    {"id": 207, "kind": "transport", "name": "Public ferry to Kalangala (Ssese Islands)", "destinations": ["ssese-islands"],
+     "vehicle": "Passenger ferry", "price_from_ugx": None, "price_unit": "",
+     "languages": [], "description": "Public ferries run from Nakiwogo (Entebbe) and Bukakata (Masaka). Schedules change — confirm locally. Not bookable here.",
+     "verified": False, "is_demo": False, "bookable": False},
+
+    # ---- Private security / escort (fictional demo)
+    {"id": 301, "kind": "security", "name": "Safe Trails Tourist Escort (Demo)", "destinations": [],
+     "description": "Licensed private escorts for travellers who want a companion on long road trips or at night.",
+     "languages": ["English", "Luganda", "Kiswahili"], "price_from_ugx": 150000, "price_unit": "per day",
+     "verified": True, "verified_by": DEMO_CHECK, "licence_no": "DEMO-S-301", "verified_on": "2026-11-01", "is_demo": True, "bookable": True},
 ]
 
 # Demo advisory showing how admin-published alerts look. NOT a real report.

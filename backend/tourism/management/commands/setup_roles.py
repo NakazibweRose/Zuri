@@ -3,11 +3,13 @@ from django.contrib.auth.models import Group, Permission
 from django.core.management.base import BaseCommand
 
 ROLES = {
-    "Tourism Admin": {"destination": "acvd", "accommodation": "acvd", "guide": "acvd", "safetyalert": "acvd",
-                      "booking": "acvd", "sosrequest": "cv", "smslog": "v", "phonepreference": "v"},
+    "Tourism Admin": {"destination": "acvd", "accommodation": "acvd", "serviceprovider": "acvd", "servicerequest": "acvd",
+                      "review": "vd", "safetyalert": "acvd", "booking": "acvd", "sosrequest": "cv", "smslog": "v",
+                      "phonepreference": "v"},
     "Accommodation Owner": {"accommodation": "acv", "booking": "cv"},
-    "Tour Guide": {"guide": "cv"},
-    "Safety Admin": {"safetyalert": "acvd", "sosrequest": "cv"},
+    "Tour Guide": {"serviceprovider": "cv", "servicerequest": "cv"},
+    "Transport Provider": {"serviceprovider": "cv", "servicerequest": "cv"},
+    "Safety Admin": {"safetyalert": "acvd", "sosrequest": "cv", "serviceprovider": "cv"},
     "Community Vendor": {},  # Local Market is the next phase
 }
 VERBS = {"a": "add", "c": "change", "v": "view", "d": "delete"}

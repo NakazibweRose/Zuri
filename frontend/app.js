@@ -136,12 +136,14 @@ const Voice = {
     media.onstop = async () => {
       stream.getTracks().forEach(tr => tr.stop());
       this.media = null; onState('processing');
-      const blob = new Blob(this.chunks, { type: media.mimeType || 'audio/webm' });
+      let blob = new Blob(this.chunks, { type: media.mimeType || 'audio/webm' });
+      try { blob = await toWav16k(blob); } catch { /* send the original format */ }
       try {
         const res = await fetch('/api/speech/transcribe?lang=' + S.lang, { method: 'POST', body: blob, headers: { 'Content-Type': blob.type } });
         const data = await res.json();
         onState('idle');
-        if (data.text) onText(data.text); else onState('error');
+        if (data.text) onText(data.text);
+        else onState(res.status === 503 ? 'unsupported' : 'error');
       } catch { onState('error'); }
     };
     this.media = media; media.start(); onState('recording');
@@ -152,6 +154,25 @@ const Voice = {
     if (this.media && this.media.state !== 'inactive') this.media.stop();
   },
 };
+
+/** Decode any recorded audio and re-encode as 16 kHz mono 16-bit WAV. */
+async function toWav16k(blob) {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  const ctx = new Ctx();
+  const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
+  ctx.close?.();
+  const rate = 16000;
+  const off = new OfflineAudioContext(1, Math.ceil(decoded.duration * rate), rate);
+  const src = off.createBufferSource(); src.buffer = decoded; src.connect(off.destination); src.start();
+  const pcm = (await off.startRendering()).getChannelData(0);
+  const buf = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(buf);
+  const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true);
+  v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) { const x = Math.max(-1, Math.min(1, pcm[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
+  return new Blob([buf], { type: 'audio/wav' });
+}
 
 function bindMic(button, input, hintEl, onText) {
   if (!button) return;
@@ -246,6 +267,45 @@ function bindSearch() {
   const input = $('#q');
   form.addEventListener('submit', e => { e.preventDefault(); if (input.value.trim()) location.hash = '#/search?q=' + encodeURIComponent(input.value.trim()); });
   bindMic($('#mic'), input, $('#voice-hint'), text => { location.hash = '#/search?q=' + encodeURIComponent(text); });
+}
+
+/* ---------------------------------------------------------- trust cards */
+function stars(avg) {
+  const full = Math.round(avg || 0);
+  return '★★★★★'.slice(0, full) + '☆☆☆☆☆'.slice(0, 5 - full);
+}
+function trustBadge(p) {
+  if (p.verified) {
+    const tip = [p.verified_by, p.licence_no ? t('trust.licence') + ' ' + p.licence_no : '', p.verified_on].filter(Boolean).join(' · ');
+    return `<span class="badge verified" title="${esc(tip)}">✓ ${esc(t('trust.verified'))}</span>`;
+  }
+  return `<span class="badge">${esc(t('trust.not_verified'))}</span>`;
+}
+function providerCard(p, slug) {
+  const rating = p.rating_count
+    ? `<span class="stars" aria-label="${p.rating_avg} / 5">${stars(p.rating_avg)}</span> ${p.rating_avg} · ${p.rating_count} ${esc(t('trust.reviews'))}`
+    : `<span class="muted">${esc(t('trust.no_reviews'))}</span>`;
+  const verifiedLine = p.verified && p.verified_by
+    ? `<div class="meta">${esc(t('trust.verified_by'))}: ${esc(p.verified_by)}${p.licence_no ? ' · ' + esc(t('trust.licence')) + ' ' + esc(p.licence_no) : ''}${p.verified_on ? ' · ' + esc(p.verified_on) : ''}</div>` : '';
+  const action = p.bookable
+    ? `<a class="btn small gold" href="#/service/${p.id}?d=${esc(slug || '')}">${esc(p.kind === 'transport' ? t('svc.request_transport') : p.kind === 'guide' ? t('svc.request_guide') : t('svc.request'))}</a>`
+    : (p.public_phone ? `<a class="btn small danger" href="tel:${esc(p.public_phone)}">📞 ${esc(t('trust.call'))} ${esc(p.public_phone)}</a>` : '');
+  return `<div class="provider">
+      <div class="provider-head"><strong>${esc(p.name)}</strong> ${trustBadge(p)} ${p.is_demo ? `<span class="badge">${esc(t('demo.badge'))}</span>` : ''}</div>
+      ${p.description ? `<div class="meta">${esc(p.description)}</div>` : ''}
+      <div class="meta">${p.vehicle ? '🚙 ' + esc(p.vehicle) + (p.capacity ? ` (${p.capacity})` : '') + ' · ' : ''}${(p.languages || []).length ? '🗣️ ' + esc(p.languages.join(', ')) : ''}${p.price_from_ugx ? ' · ' + esc(t('stay.from')) + ' ' + ugx(p.price_from_ugx) + ' ' + esc(p.price_unit || '') : ''}</div>
+      ${verifiedLine}
+      <div class="meta">${rating}</div>
+      ${(p.recent_reviews || []).filter(r => r.comment).slice(0, 1).map(r => `<div class="meta">“${esc(r.comment)}”</div>`).join('')}
+      ${action ? `<div style="margin-top:6px">${action}</div>` : ''}
+    </div>`;
+}
+function providerList(list, slug) {
+  return (list || []).map(p => providerCard(p, slug)).join('') || '<p class="muted">–</p>';
+}
+function enquiriesHtml(e) {
+  if (!e) return '';
+  return `<a class="btn small ghost" href="tel:${esc(e.phone)}">📞 ${esc(e.name)}: ${esc(e.phone)}</a>`;
 }
 
 /* ------------------------------------------------------------------ views */
@@ -348,8 +408,9 @@ async function viewDestination(slug) {
         <div class="meta">${esc(s.kind)} · ${s.distance_km} ${esc(t('stay.km'))}${s.price_from_ugx ? ` · ${esc(t('stay.from'))} ${ugx(s.price_from_ugx)} ${esc(t('stay.per_night'))}` : ''}</div></div>
         ${s.bookable ? `<a class="btn small gold" href="#/book/${s.id}?d=${esc(d.slug)}">${esc(t('stay.book'))}</a>` : `<span class="muted" style="font-size:13px">${esc(t('stay.info_only'))}</span>`}
       </div>`).join('') || '<p class="muted">–</p>';
-  const guides = (d.guides || []).map(g => `<div class="stay"><div><strong>${esc(g.name)}</strong>
-        <div class="meta">${esc((g.languages || []).join(', '))}${g.price_per_day_ugx ? ' · ' + ugx(g.price_per_day_ugx) + '/day' : ''}</div></div></div>`).join('') || '<p class="muted">–</p>';
+  const guides = providerList(d.guides, d.slug);
+  const transport = providerList(d.transport, d.slug);
+  const security = providerList(d.security, d.slug);
   const alerts = (d.alerts || []).map(a => `<div class="alert ${esc(a.level)} ${a.verified ? 'verified' : ''}">
         <strong>${esc(a.title)}</strong> ${a.verified ? `<span class="badge verified">${esc(t('safety.verified'))}</span>` : `<span class="badge">${esc(a.is_demo ? t('demo.badge') : t('safety.general'))}</span>`}
         <div>${esc(a.message)}</div>${a.source ? `<small class="muted">${esc(a.source)}</small>` : ''}</div>`).join('') || `<p class="muted">${esc(t('safety.no_alerts'))}</p>`;
@@ -401,10 +462,15 @@ async function viewDestination(slug) {
       <aside>
         <div class="panel"><h2>🛏️ ${esc(t('dest.stays'))}</h2>${stays}</div>
         <div class="panel"><h2>🧭 ${esc(t('dest.guides'))}</h2>${guides}</div>
+        <div class="panel"><h2>🚙 ${esc(t('dest.transport'))}</h2>${transport}
+          <p class="muted" style="font-size:13px">${esc(d.how_to_get_there || '')}</p></div>
         <div class="panel"><h2>🆘 ${esc(t('dest.safety'))}</h2>
           <h3 style="font-size:14px">${esc(t('safety.emergency'))}</h3>${emergencyBlock()}
           <h3 style="font-size:14px;margin-top:14px">${esc(t('safety.alerts'))}</h3>${alerts}
-          <p class="muted" style="font-size:13px">${esc(t('safety.disclaimer'))}</p></div>
+          <h3 style="font-size:14px;margin-top:14px">${esc(t('dest.security'))}</h3>${security}
+          ${d.enquiries ? `<p style="margin-top:10px">${enquiriesHtml(d.enquiries)}</p>` : ''}
+          <p class="muted" style="font-size:13px">${esc(t('safety.disclaimer'))}</p>
+          <details class="muted" style="font-size:13px"><summary>ℹ️ ${esc(t('trust.verified'))}?</summary>${esc(t('trust.how'))}</details></div>
         <div class="panel"><h2>🗺️ ${esc(t('dest.map'))}</h2>
           ${S.online ? `<iframe class="map" title="${esc(d.name)} map" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${d.lat},${d.lng}"></iframe>` : ''}
           <p><a href="https://www.openstreetmap.org/?mlat=${d.lat}&mlon=${d.lng}#map=11/${d.lat}/${d.lng}" target="_blank" rel="noopener">${esc(t('dest.map'))} ↗</a></p></div>
@@ -435,7 +501,7 @@ async function viewDestination(slug) {
   const renderChat = () => {
     chat.innerHTML = history.map((m, i) => `<div class="msg ${m.role === 'user' ? 'user' : 'bot'}">${esc(m.content)}
         ${m.role !== 'user' ? `<div class="tools">${m.mt ? mtBadge(true) : ''}${(m.sections || []).filter(s => s.kind === 'safety' && s.verified).length ? `<span class="badge verified">${esc(t('safety.verified'))}</span>` : ''}
-        ${canSpeak() ? `<button class="btn small ghost" data-speak-idx="${i}">🔊</button>` : ''}</div>` : ''}</div>`).join('');
+        ${canSpeak() ? `<button class="btn small ghost" data-speak-idx="${i}">🔊</button>` : ''}${enquiriesHtml(m.enquiries)}</div>` : ''}</div>`).join('');
     $$('[data-speak-idx]', chat).forEach(b => b.addEventListener('click', () => speak(history[+b.dataset.speakIdx].content, b)));
     chat.scrollTop = chat.scrollHeight;
   };
@@ -451,7 +517,8 @@ async function viewDestination(slug) {
       let text = res.answer;
       if (res.llm_used && res.sections?.length) text += '\n\n' + res.sections.map(s => `${s.title}: ${s.text}`).join('\n');
       if (!res.translation_available && S.lang !== 'en') text += '\n\n(' + t('mt.notice') + ')';
-      history.push({ role: 'assistant', content: text, mt: res.machine_translated, sections: res.sections });
+      if (res.llm_used && res.enquiries_line) text += '\n\n' + res.enquiries_line;
+      history.push({ role: 'assistant', content: text, mt: res.machine_translated, sections: res.sections, enquiries: res.enquiries });
     } catch {
       history.push({ role: 'assistant', content: t('offline.banner') });
     }
@@ -476,14 +543,34 @@ function viewBook(accId, slug) {
           <label class="field">${esc(t('book.nights'))}<input name="nights" type="number" min="1" max="30" value="1" required></label>
           <label class="field">${esc(t('book.guests'))}<input name="guests" type="number" min="1" max="20" value="2" required></label>
         </div>
+        <fieldset class="transport-box"><legend>🚙 ${esc(t('book.add_transport'))}</legend>
+          <label class="field"><span class="sr-only">${esc(t('dest.transport'))}</span>
+            <select name="transport_id" id="transport-select"><option value="">${esc(t('book.transport_none'))}</option></select></label>
+          <label class="field" id="pickup-wrap" hidden>${esc(t('svc.pickup'))}<input name="pickup" placeholder="Entebbe airport, Kampala…"></label>
+          <div id="transport-info" class="muted" style="font-size:13px"></div>
+        </fieldset>
         <button class="btn gold" type="submit">${esc(t('book.submit'))}</button>
         <div id="book-result" aria-live="polite"></div>
       </form></div>`;
+  let transportOptions = [];
+  if (slug) {
+    api('/api/providers?kind=transport&destination=' + encodeURIComponent(slug)).then(d => {
+      transportOptions = d.providers.filter(p => p.bookable);
+      $('#transport-select').insertAdjacentHTML('beforeend', transportOptions.map(p =>
+        `<option value="${p.id}">${esc(p.name)}${p.price_from_ugx ? ' — ' + ugx(p.price_from_ugx) + ' ' + esc(p.price_unit || '') : ''}${p.verified ? ' ✓' : ''}</option>`).join(''));
+    }).catch(() => {});
+  }
+  $('#transport-select').addEventListener('change', e => {
+    const p = transportOptions.find(x => String(x.id) === e.target.value);
+    $('#pickup-wrap').hidden = !p;
+    $('#transport-info').innerHTML = p ? `${trustBadge(p)} ${p.rating_count ? stars(p.rating_avg) + ' ' + p.rating_avg : esc(t('trust.no_reviews'))} · ${esc(p.vehicle || '')}` : '';
+  });
   $('#book-form').addEventListener('submit', async e => {
     e.preventDefault();
     const f = new FormData(e.target);
     const payload = { accommodation_id: Number(accId), name: f.get('name'), phone: f.get('phone'), check_in: f.get('check_in'),
                       nights: Number(f.get('nights')), guests: Number(f.get('guests')), lang: S.lang };
+    if (f.get('transport_id')) payload.transport = { provider_id: Number(f.get('transport_id')), pickup: f.get('pickup') || '' };
     ls.set('profile', { name: payload.name, phone: payload.phone });
     const out = $('#book-result');
     const queue = () => {
@@ -495,13 +582,62 @@ function viewBook(accId, slug) {
     try {
       const b = await api('/api/bookings', { json: payload });
       rememberBooking(b, payload.phone);
+      if (b.transport) rememberService(b.transport, payload.phone);
       out.innerHTML = `<div class="notice">#${esc(b.ref)} — ${esc(t('book.pending'))}</div>
+        ${b.transport ? `<div class="notice" style="margin-top:8px">🚙 ${esc(t('book.transport_ref'))} #${esc(b.transport.ref)} — ${esc(t('svc.sent'))}</div>` : ''}
         <p><a class="btn small" href="#/bookings">${esc(t('nav.bookings'))}</a></p>`;
     } catch (err) {
       if (!err.status) return queue(); // network failure
       e.target.querySelector('button[type=submit]').disabled = false;
       const msg = { fully_booked: t('ussd.full'), invalid_phone: t('book.phone') + ' ?', invalid_date: t('ussd.bad_date') }[err.data?.error] || err.message;
       out.innerHTML = `<div class="notice err">${esc(msg)}</div>`;
+    }
+  });
+}
+
+function rememberService(r, phone) {
+  const list = ls.get('services', []).filter(x => x.ref !== r.ref);
+  list.unshift({ ...r, phone });
+  ls.set('services', list.slice(0, 30));
+}
+
+async function viewService(providerId, slug) {
+  main().innerHTML = `<div class="wrap block">${spinner()}</div>`;
+  let p;
+  try { p = (await api('/api/providers' + (slug ? '?destination=' + encodeURIComponent(slug) : ''))).providers.find(x => String(x.id) === String(providerId)); }
+  catch { /* offline */ }
+  if (!p) { main().innerHTML = `<div class="wrap block"><div class="notice warn">${esc(t('offline.banner'))}</div></div>`; return; }
+  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  const profile = ls.get('profile', {});
+  main().innerHTML = `<div class="wrap block">
+      <a href="#/d/${esc(slug || '')}">← ${esc(t('back'))}</a>
+      <h1>${esc(t('svc.title'))}</h1>
+      <div class="panel" style="max-width:560px">${providerCard({ ...p, bookable: false, public_phone: null }, slug)}</div>
+      <form class="stack" id="svc-form">
+        <label class="field">${esc(t('book.name'))}<input name="name" required value="${esc(profile.name || '')}"></label>
+        <label class="field">${esc(t('book.phone'))}<input name="phone" required inputmode="tel" value="${esc(profile.phone || '')}"></label>
+        <div class="row2">
+          <label class="field">${esc(t('svc.date'))}<input name="date" type="date" required min="${tomorrow}" value="${tomorrow}"></label>
+          <label class="field">${esc(t('svc.people'))}<input name="people" type="number" min="1" max="30" value="2"></label>
+        </div>
+        ${p.kind === 'transport' ? `<label class="field">${esc(t('svc.pickup'))}<input name="pickup" required placeholder="Entebbe airport, Kampala…"></label>` : ''}
+        <label class="field">${esc(t('svc.notes'))}<textarea name="notes" rows="2"></textarea></label>
+        <button class="btn gold" type="submit">${esc(t('book.submit'))}</button>
+        <div id="svc-out" aria-live="polite"></div>
+      </form></div>`;
+  $('#svc-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const payload = { provider_id: p.id, name: f.get('name'), phone: f.get('phone'), date: f.get('date'),
+                      people: Number(f.get('people')), pickup: f.get('pickup') || '', notes: f.get('notes') || '',
+                      destination: slug || '', lang: S.lang };
+    ls.set('profile', { name: payload.name, phone: payload.phone });
+    try {
+      const r = await api('/api/services/request', { json: payload });
+      rememberService(r, payload.phone);
+      $('#svc-out').innerHTML = `<div class="notice">#${esc(r.ref)} — ${esc(t('svc.sent'))}</div><p><a class="btn small" href="#/bookings">${esc(t('nav.bookings'))}</a></p>`;
+    } catch (err) {
+      $('#svc-out').innerHTML = `<div class="notice err">${esc(err.status ? (err.data?.message || err.message) : t('offline.banner'))}</div>`;
     }
   });
 }
@@ -553,7 +689,46 @@ async function viewBookings() {
         <strong>#${esc(b.ref)} · ${esc(b.accommodation_name)}</strong>${statusPill(b.status)}</div>
         <div class="muted">${esc(b.check_in)} · ${esc(t('book.nights'))}: ${b.nights} · ${esc(t('book.guests'))}: ${b.guests} · ${esc((b.channel || 'web').toUpperCase())}</div></div>`),
   ];
+  // guide / transport / escort requests
+  const svcs = ls.get('services', []);
+  const svcByPhone = {};
+  svcs.forEach(r => { (svcByPhone[r.phone] = svcByPhone[r.phone] || []).push(r.ref); });
+  const freshSvc = {};
+  for (const [phone, refs] of Object.entries(svcByPhone)) {
+    try { (await api(`/api/services/status?phone=${encodeURIComponent(phone)}&refs=${refs.join(',')}`)).requests.forEach(r => { freshSvc[r.ref] = r; }); }
+    catch { /* offline */ }
+  }
+  const mergedSvc = svcs.map(r => ({ ...r, ...(freshSvc[r.ref] || {}) }));
+  ls.set('services', mergedSvc);
+  const rated = ls.get('rated', []);
+  const icon = k => ({ transport: '🚙', guide: '🧭', security: '🛡️' }[k] || '•');
+  rows.push(...mergedSvc.map(r => `<div class="panel"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <strong>${icon(r.kind)} #${esc(r.ref)} · ${esc(r.provider_name)}</strong>${statusPill(r.status)}</div>
+      <div class="muted">${esc(r.date)}${r.pickup ? ' · ' + esc(r.pickup) : ''}${r.related_booking ? ' · ' + esc(t('book.transport_ref')) + ' → #' + esc(r.related_booking) : ''}</div>
+      ${r.status === 'confirmed' && !rated.includes(r.ref) ? `<form class="rate" data-ref="${esc(r.ref)}" data-phone="${esc(r.phone)}">
+          <strong>${esc(t('rate.title'))}</strong>
+          <div class="star-input" role="radiogroup" aria-label="${esc(t('rate.title'))}">${[1, 2, 3, 4, 5].map(n =>
+            `<label><input type="radio" name="rating" value="${n}" ${n === 5 ? 'checked' : ''}><span>★</span><span class="sr-only">${n}</span></label>`).join('')}</div>
+          <input name="comment" placeholder="${esc(t('rate.comment'))}" class="rate-comment">
+          <button class="btn small" type="submit">${esc(t('rate.submit'))}</button></form>` : ''}
+    </div>`));
   $('#blist').innerHTML = rows.join('') || `<p class="muted">${esc(t('book.none'))}</p>`;
+  $$('form.rate').forEach(form => {
+    const paint = () => {
+      const v = Number(new FormData(form).get('rating'));
+      $$('.star-input label', form).forEach(l => l.classList.toggle('on', Number(l.querySelector('input').value) <= v));
+    };
+    form.addEventListener('change', paint); paint();
+  });
+  $$('form.rate').forEach(form => form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = new FormData(form);
+    try {
+      await api('/api/reviews', { json: { ref: form.dataset.ref, phone: form.dataset.phone, rating: Number(f.get('rating')), comment: f.get('comment') } });
+    } catch (err) { if (err.data?.error !== 'already_reviewed') { toast(err.data?.message || err.message); return; } }
+    ls.set('rated', [...ls.get('rated', []), form.dataset.ref]);
+    form.outerHTML = `<div class="notice">${esc(t('rate.thanks'))}</div>`;
+  }));
 }
 
 function viewPlan() {
@@ -646,6 +821,7 @@ function route() {
   if (path === '/search') return viewSearch(params.get('q') || '');
   if ((m = path.match(/^\/d\/([\w-]+)$/))) return viewDestination(m[1]);
   if ((m = path.match(/^\/book\/(\d+)$/))) return viewBook(m[1], params.get('d'));
+  if ((m = path.match(/^\/service\/(\d+)$/))) return viewService(m[1], params.get('d'));
   if (path === '/bookings') return viewBookings();
   if (path === '/plan') return viewPlan();
   if (path === '/safety') return viewSafety();

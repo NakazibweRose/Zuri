@@ -7,7 +7,7 @@ Anyone can text   HELP / SOS for emergency numbers.
 """
 import re
 
-from . import bookings, config, i18n, notify, recommender
+from . import bookings, config, i18n, notify, recommender, services
 from .ussd import short_name
 from .util import has_cjk, normalize, truncate
 
@@ -50,7 +50,11 @@ def handle(repo, from_phone, text, send=True):
             b = bookings.respond(repo, ref=ref, from_phone=from_phone, accept=bool(m_yes), send=send)
             reply = i18n.t("en", "sms.provider_ack", ref=ref, status=b["status"].upper())
         except bookings.BookingError:
-            reply = i18n.t("en", "sms.unknown_ref", ref=ref)
+            try:  # guide / transport / escort request
+                r = services.respond(repo, ref=ref, from_phone=from_phone, accept=bool(m_yes), send=send)
+                reply = i18n.t("en", "sms.provider_ack", ref=ref, status=r["status"].upper())
+            except services.ServiceError:
+                reply = i18n.t("en", "sms.unknown_ref", ref=ref)
         if send:
             notify.send_sms(repo, from_phone, reply)
         return {"action": "booking_response", "ref": ref, "reply": reply}

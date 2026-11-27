@@ -124,6 +124,35 @@ STRINGS = {
         "mt.notice": "Machine-translated — may contain errors.",
         "ai.thinking": "Thinking…",
         "back": "Back",
+        "dest.transport": "Getting around (transport)",
+        "dest.security": "Security & trusted contacts",
+        "trust.verified": "Verified",
+        "trust.verified_by": "Verified by",
+        "trust.licence": "Licence",
+        "trust.not_verified": "Not yet verified",
+        "trust.no_reviews": "No reviews yet",
+        "trust.reviews": "reviews",
+        "trust.how": "How we verify: an administrator checks a licence or registration with the issuing body and records who, what and when. Only travellers with a confirmed request can leave a rating.",
+        "trust.call": "Call",
+        "svc.request": "Request",
+        "svc.request_guide": "Request this guide",
+        "svc.request_transport": "Request transport",
+        "svc.title": "Request a service",
+        "svc.date": "Date",
+        "svc.pickup": "Pick-up location",
+        "svc.people": "People",
+        "svc.notes": "Notes (optional)",
+        "svc.sent": "Request sent — the provider will confirm by SMS.",
+        "svc.languages": "Languages",
+        "book.add_transport": "Add transport to this trip",
+        "book.transport_none": "No transport needed",
+        "book.transport_ref": "Transport request",
+        "rate.title": "Rate this service",
+        "rate.submit": "Submit rating",
+        "rate.thanks": "Thank you for your rating!",
+        "rate.comment": "Comment (optional)",
+        "dest.known_for": "Known for",
+        "qa.can_help": "I can answer questions about: what it's known for, activities, children, costs, places to stay, guides, transport, safety, packing, best time to visit and how to get there.",
         # ---- USSD (keep every screen under ~160 characters)
         "ussd.welcome": "Welcome to {app}",
         "ussd.menu": "1. Discover experiences\n2. My bookings\n3. Emergency help\n4. Language",
@@ -151,6 +180,9 @@ STRINGS = {
         "sms.provider_new": "{app}: NEW booking #{ref}: {name} {phone}, {date}, {nights} night(s), {guests} guest(s). Reply YES {ref} to accept or NO {ref} to decline.",
         "sms.confirmed": "{app}: Good news! Booking #{ref} at {stay} on {date} is CONFIRMED by the host.",
         "sms.rejected": "{app}: Sorry, booking #{ref} at {stay} was declined. Please try another stay.",
+        "sms.service_received": "{app}: Request #{ref} to {name} for {date} received. You'll get an SMS when they confirm.",
+        "sms.service_confirmed": "{app}: Request #{ref} CONFIRMED by {name} for {date}.",
+        "sms.service_rejected": "{app}: Sorry, {name} declined request #{ref}. Please choose another provider.",
         "sms.provider_ack": "Thank you. Booking #{ref} marked {status}.",
         "sms.unknown_ref": "Booking #{ref} was not found for this number.",
         "sms.emergency": "{app}: Police/Emergency 999 or 112. Stay where it is safe and share your location with someone you trust.",
@@ -250,6 +282,34 @@ STRINGS = {
         "mt.notice": "Imetafsiriwa na mashine — huenda ina makosa.",
         "ai.thinking": "Ninafikiri…",
         "back": "Rudi",
+        "dest.transport": "Usafiri",
+        "dest.security": "Usalama na mawasiliano ya kuaminika",
+        "trust.verified": "Imethibitishwa",
+        "trust.verified_by": "Imethibitishwa na",
+        "trust.licence": "Leseni",
+        "trust.not_verified": "Bado haijathibitishwa",
+        "trust.no_reviews": "Bado hakuna tathmini",
+        "trust.reviews": "tathmini",
+        "trust.how": "Jinsi tunavyothibitisha: msimamizi hukagua leseni au usajili kwa mamlaka husika na kuandika nani, nini na lini. Ni wasafiri waliothibitishiwa ombi pekee wanaoweza kutoa tathmini.",
+        "trust.call": "Piga",
+        "svc.request": "Omba",
+        "svc.request_guide": "Omba mwongozaji huyu",
+        "svc.request_transport": "Omba usafiri",
+        "svc.title": "Omba huduma",
+        "svc.date": "Tarehe",
+        "svc.pickup": "Mahali pa kuchukuliwa",
+        "svc.people": "Watu",
+        "svc.notes": "Maelezo (si lazima)",
+        "svc.sent": "Ombi limetumwa — mtoa huduma atathibitisha kwa SMS.",
+        "svc.languages": "Lugha",
+        "book.add_transport": "Ongeza usafiri kwenye safari hii",
+        "book.transport_none": "Sihitaji usafiri",
+        "book.transport_ref": "Ombi la usafiri",
+        "rate.title": "Tathmini huduma hii",
+        "rate.submit": "Tuma tathmini",
+        "rate.thanks": "Asante kwa tathmini yako!",
+        "rate.comment": "Maoni (si lazima)",
+        "dest.known_for": "Inajulikana kwa",
         "ussd.welcome": "Karibu {app}",
         "ussd.menu": "1. Gundua uzoefu\n2. Nafasi zangu\n3. Msaada wa dharura\n4. Lugha",
         "ussd.categories": "Chagua:\n1. Wanyamapori\n2. Maporomoko na matembezi\n3. Utamaduni\n4. Ndege\n5. Michezo ya kusisimua\n6. Maziwa na mapumziko",
@@ -274,6 +334,9 @@ STRINGS = {
         "sms.provider_new": "{app}: NAFASI MPYA #{ref}: {name} {phone}, {date}, usiku {nights}, wageni {guests}. Jibu YES {ref} kukubali au NO {ref} kukataa.",
         "sms.confirmed": "{app}: Habari njema! Nafasi #{ref} katika {stay} tarehe {date} IMETHIBITISHWA na mwenyeji.",
         "sms.rejected": "{app}: Samahani, nafasi #{ref} katika {stay} imekataliwa. Tafadhali jaribu malazi mengine.",
+        "sms.service_received": "{app}: Ombi #{ref} kwa {name} tarehe {date} limepokelewa. Utapata SMS wakithibitisha.",
+        "sms.service_confirmed": "{app}: Ombi #{ref} LIMETHIBITISHWA na {name} kwa tarehe {date}.",
+        "sms.service_rejected": "{app}: Samahani, {name} amekataa ombi #{ref}. Tafadhali chagua mtoa huduma mwingine.",
         "sms.provider_ack": "Asante. Nafasi #{ref} imewekwa {status}.",
         "sms.unknown_ref": "Nafasi #{ref} haikupatikana kwa namba hii.",
         "sms.emergency": "{app}: Polisi/Dharura 999 au 112. Kaa mahali salama na mjulishe mtu unayemwamini mahali ulipo.",
@@ -371,6 +434,34 @@ STRINGS = {
         "mt.notice": "Maschinell übersetzt – kann Fehler enthalten.",
         "ai.thinking": "Denke nach…",
         "back": "Zurück",
+        "dest.transport": "Unterwegs (Transport)",
+        "dest.security": "Sicherheit & vertrauenswürdige Kontakte",
+        "trust.verified": "Geprüft",
+        "trust.verified_by": "Geprüft von",
+        "trust.licence": "Lizenz",
+        "trust.not_verified": "Noch nicht geprüft",
+        "trust.no_reviews": "Noch keine Bewertungen",
+        "trust.reviews": "Bewertungen",
+        "trust.how": "So prüfen wir: Ein Administrator prüft Lizenz oder Registrierung bei der ausstellenden Stelle und hält fest, wer, was und wann. Nur Reisende mit bestätigter Anfrage können bewerten.",
+        "trust.call": "Anrufen",
+        "svc.request": "Anfragen",
+        "svc.request_guide": "Diesen Guide anfragen",
+        "svc.request_transport": "Transport anfragen",
+        "svc.title": "Service anfragen",
+        "svc.date": "Datum",
+        "svc.pickup": "Abholort",
+        "svc.people": "Personen",
+        "svc.notes": "Hinweise (optional)",
+        "svc.sent": "Anfrage gesendet – der Anbieter bestätigt per SMS.",
+        "svc.languages": "Sprachen",
+        "book.add_transport": "Transport zu dieser Reise hinzufügen",
+        "book.transport_none": "Kein Transport nötig",
+        "book.transport_ref": "Transportanfrage",
+        "rate.title": "Diesen Service bewerten",
+        "rate.submit": "Bewertung senden",
+        "rate.thanks": "Danke für deine Bewertung!",
+        "rate.comment": "Kommentar (optional)",
+        "dest.known_for": "Bekannt für",
         "sms.confirmed": "{app}: Gute Nachricht! Buchung #{ref} in {stay} am {date} wurde vom Gastgeber BESTÄTIGT.",
         "sms.rejected": "{app}: Leider wurde Buchung #{ref} in {stay} abgelehnt. Bitte versuche eine andere Unterkunft.",
         "sms.request_received": "{app}: Anfrage #{ref} für {stay} am {date} ({guests} Gäste) erhalten. Du bekommst eine SMS, sobald der Gastgeber bestätigt.",
@@ -462,6 +553,34 @@ STRINGS = {
         "mt.notice": "机器翻译——可能有误。",
         "ai.thinking": "思考中…",
         "back": "返回",
+        "dest.transport": "交通出行",
+        "dest.security": "安全与可信联系人",
+        "trust.verified": "已认证",
+        "trust.verified_by": "认证机构",
+        "trust.licence": "执照",
+        "trust.not_verified": "尚未认证",
+        "trust.no_reviews": "暂无评价",
+        "trust.reviews": "条评价",
+        "trust.how": "认证方式：管理员向发证机构核实执照或注册信息，并记录核实人、内容和日期。只有预订已确认的旅客才能评价。",
+        "trust.call": "拨打",
+        "svc.request": "申请",
+        "svc.request_guide": "预约这位导游",
+        "svc.request_transport": "预约交通",
+        "svc.title": "申请服务",
+        "svc.date": "日期",
+        "svc.pickup": "接送地点",
+        "svc.people": "人数",
+        "svc.notes": "备注（可选）",
+        "svc.sent": "申请已发送——服务方将通过短信确认。",
+        "svc.languages": "语言",
+        "book.add_transport": "为本次行程添加交通",
+        "book.transport_none": "不需要交通",
+        "book.transport_ref": "交通申请",
+        "rate.title": "评价此服务",
+        "rate.submit": "提交评价",
+        "rate.thanks": "感谢你的评价！",
+        "rate.comment": "评论（可选）",
+        "dest.known_for": "著名之处",
         "sms.confirmed": "{app}：好消息！你在{stay}（{date}）的预订 #{ref} 已被房东确认。",
         "sms.rejected": "{app}：抱歉，你在{stay}的预订 #{ref} 被拒绝，请尝试其他住宿。",
         "sms.request_received": "{app}：已收到 #{ref} 号申请：{stay}，{date}，{guests} 人。房东确认后你会收到短信。",
@@ -543,9 +662,17 @@ STRINGS = {
 }
 
 
+def _machine(lang, key):
+    """Saved machine translation of an English UI string (see engine/translate_catalog.py)."""
+    if lang == "en" or key not in STRINGS["en"]:
+        return None
+    from . import translate  # lazy: avoids an import cycle
+    return translate.cached(STRINGS["en"][key], lang)
+
+
 def t(lang, key, **kwargs):
     lang = lang_or_default(lang)
-    text = STRINGS.get(lang, {}).get(key) or STRINGS["en"].get(key, key)
+    text = STRINGS.get(lang, {}).get(key) or _machine(lang, key) or STRINGS["en"].get(key, key)
     if kwargs:
         try:
             text = text.format(**kwargs)
@@ -558,7 +685,15 @@ def bundle(lang):
     """Full string table for a language (English fallback for missing keys)."""
     lang = lang_or_default(lang)
     merged = dict(STRINGS["en"])
+    machine = []
+    if lang != "en":
+        for k in STRINGS["en"]:
+            if k not in STRINGS.get(lang, {}):
+                mt = _machine(lang, k)
+                if mt:
+                    merged[k] = mt
+                    machine.append(k)
     merged.update(STRINGS.get(lang, {}))
-    missing = [k for k in STRINGS["en"] if k not in STRINGS.get(lang, {})]
+    missing = [k for k in STRINGS["en"] if k not in STRINGS.get(lang, {}) and k not in machine]
     return {"lang": lang, "strings": merged, "review_status": REVIEW_STATUS.get(lang),
-            "fallback_keys": missing if lang != "en" else []}
+            "machine_keys": machine, "fallback_keys": missing if lang != "en" else []}

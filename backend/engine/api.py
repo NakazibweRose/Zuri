@@ -11,7 +11,7 @@ import re
 import threading
 import urllib.parse
 
-from . import bookings, config, i18n, llm, notify, planner, qa, recommender, sms_inbound, sunbird, translate, ussd, voice
+from . import bookings, config, i18n, llm, notify, planner, qa, recommender, services, sms_inbound, sunbird, translate, ussd, voice
 from .lexicon import TAGS, label
 
 log = logging.getLogger(__name__)
@@ -81,8 +81,11 @@ def destination_detail(repo, slug, lang, do_translate=False):
     out["stays"] = recommender.nearby_accommodations(repo, d, limit=6)
     for s in out["stays"]:
         s.pop("provider_phone", None)  # never expose provider numbers publicly
-    out["guides"] = [{k: g.get(k) for k in ("id", "name", "languages", "price_per_day_ugx", "is_demo")}
-                     for g in repo.guides(slug)]
+    providers = services.list_for(repo, slug)
+    out["guides"] = [p for p in providers if p["kind"] == "guide"]
+    out["transport"] = [p for p in providers if p["kind"] == "transport"]
+    out["security"] = [p for p in providers if p["kind"] in ("security", "health")]
+    out["enquiries"] = qa.enquiries(d)
     out["alerts"] = repo.alerts(slug)
     out["emergency_contacts"] = repo.emergency_contacts()
     return out
@@ -99,7 +102,10 @@ def stats(repo):
     by_channel = {}
     for b in all_b:
         by_channel[b.get("channel", "web")] = by_channel.get(b.get("channel", "web"), 0) + 1
-    return {"bookings_total": len(all_b), "bookings_by_status": by_status, "bookings_by_channel": by_channel,
+    reqs = repo.all_service_requests()
+    return {"service_requests_total": len(reqs),
+            "recent_service_requests": sorted(reqs, key=lambda r: r.get("created_at", ""), reverse=True)[:10],
+            "bookings_total": len(all_b), "bookings_by_status": by_status, "bookings_by_channel": by_channel,
             "community_earnings_ugx": earnings, "providers": len([a for a in repo.accommodations() if a.get("bookable")]),
             "destinations": len(repo.destinations()),
             "recent_sms": repo.recent_sms(15), "sos_requests": repo.sos_requests()[-10:],
@@ -177,7 +183,18 @@ def handle(repo, method, path, query=None, body=b"", content_type="", headers=No
                                     lang=i18n.lang_or_default(data.get("lang") or lang), async_sms=True)
             except bookings.BookingError as e:
                 return _json(400, {"error": e.code, "message": str(e)})
-            return _json(201, bookings.public_view(b))
+            out = bookings.public_view(b)
+            tr = data.get("transport") or {}
+            if tr.get("provider_id"):
+                try:
+                    r = services.request(repo, provider_id=tr["provider_id"], traveler_phone=data.get("phone"),
+                                         traveler_name=data.get("name", ""), date_str=b["check_in"],
+                                         pickup=tr.get("pickup", ""), people=data.get("guests", 1),
+                                         related_booking=b["ref"], lang=b.get("lang", "en"), async_sms=True)
+                    out["transport"] = services.public_view(r)
+                except services.ServiceError as e:
+                    out["transport_error"] = e.code
+            return _json(201, out)
         if path == "/api/bookings/status":
             phone = query.get("phone", "")
             refs = [r for r in query.get("refs", "").split(",") if r]
@@ -188,6 +205,36 @@ def handle(repo, method, path, query=None, body=b"", content_type="", headers=No
                 if b and same_phone(b["traveler_phone"], phone):
                     out.append(bookings.public_view(b))
             return _json(200, {"bookings": out})
+        if path == "/api/providers":
+            return _json(200, {"providers": services.list_for(repo, query.get("destination"), query.get("kind"))})
+        if path == "/api/services/request" and method == "POST":
+            data = _body_json(body)
+            try:
+                r = services.request(repo, provider_id=data.get("provider_id"), traveler_phone=data.get("phone"),
+                                     traveler_name=data.get("name", ""), date_str=data.get("date"),
+                                     pickup=data.get("pickup", ""), notes=data.get("notes", ""),
+                                     people=data.get("people", 1), destination=data.get("destination", ""),
+                                     lang=i18n.lang_or_default(data.get("lang") or lang), async_sms=True)
+            except services.ServiceError as e:
+                return _json(400, {"error": e.code, "message": str(e)})
+            return _json(201, services.public_view(r))
+        if path == "/api/services/status":
+            from .util import same_phone
+            phone = query.get("phone", "")
+            out = []
+            for ref in [x for x in query.get("refs", "").split(",") if x][:20]:
+                r = repo.get_service_request(ref)
+                if r and same_phone(r["traveler_phone"], phone):
+                    out.append(services.public_view(r))
+            return _json(200, {"requests": out})
+        if path == "/api/reviews" and method == "POST":
+            data = _body_json(body)
+            try:
+                services.review(repo, ref=data.get("ref"), phone=data.get("phone"), rating=data.get("rating"),
+                                comment=data.get("comment", ""))
+            except services.ServiceError as e:
+                return _json(400, {"error": e.code, "message": str(e)})
+            return _json(201, {"ok": True})
         if path == "/api/sos" and method == "POST":
             data = _body_json(body)
             phone = data.get("phone", "")

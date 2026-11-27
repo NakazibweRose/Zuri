@@ -4,11 +4,11 @@ from django.db.models import Q
 from django.utils import timezone
 
 from engine import config
-from engine.repo import BaseRepo, parse_date
+from engine.repo import BaseRepo, parse_date, provider_covers
 from engine.util import normalize_phone, same_phone
 
-from .models import (Accommodation, Booking, Destination, Guide, PhonePreference, SafetyAlert, SmsLog,
-                     SosRequest)
+from .models import (Accommodation, Booking, Destination, PhonePreference, Review, SafetyAlert, ServiceProvider,
+                     ServiceRequest, SmsLog, SosRequest)
 
 
 class DjangoRepo(BaseRepo):
@@ -38,11 +38,55 @@ class DjangoRepo(BaseRepo):
             d["provider_phone"] = config.demo_provider_phone()
         return d
 
-    def guides(self, destination_slug=None):
-        qs = Guide.objects.select_related("destination")
-        if destination_slug:
-            qs = qs.filter(destination__slug=destination_slug)
-        return [g.to_dict() for g in qs]
+    def providers(self, kind=None, destination_slug=None):
+        qs = ServiceProvider.objects.prefetch_related("destinations")
+        if kind:
+            qs = qs.filter(kind=kind)
+        out = []
+        for p in qs:
+            d = p.to_dict()
+            if d["bookable"] and not d["phone"]:
+                d["phone"] = config.demo_provider_phone()
+            if provider_covers(d, destination_slug):
+                out.append(d)
+        return out
+
+    def create_service_request(self, data):
+        r = ServiceRequest.objects.create(
+            ref=data.get("ref") or self.new_service_ref(), provider_id=data["provider_id"],
+            provider_name=data["provider_name"], kind=data["kind"], provider_phone=data.get("provider_phone", ""),
+            traveler_name=data.get("traveler_name", ""), traveler_phone=data["traveler_phone"],
+            date=parse_date(data["date"]), pickup=data.get("pickup", ""), notes=data.get("notes", ""),
+            people=data.get("people", 1), destination=data.get("destination", ""),
+            related_booking=data.get("related_booking", ""), status=data.get("status", "pending"),
+            channel=data.get("channel", "web"), lang=data.get("lang", "en"), price_from_ugx=data.get("price_from_ugx"))
+        return r.to_dict()
+
+    def get_service_request(self, ref):
+        r = ServiceRequest.objects.filter(ref=str(ref)).first()
+        return r.to_dict() if r else None
+
+    def update_service_request_status(self, ref, status):
+        r = ServiceRequest.objects.filter(ref=str(ref)).first()
+        if not r:
+            return None
+        r.status = status
+        r.save(update_fields=["status", "updated_at"])
+        return r.to_dict()
+
+    def service_requests_for_phone(self, phone):
+        return [r.to_dict() for r in ServiceRequest.objects.filter(traveler_phone=normalize_phone(phone))]
+
+    def all_service_requests(self):
+        return [r.to_dict() for r in ServiceRequest.objects.all()[:500]]
+
+    def add_review(self, data):
+        return Review.objects.create(provider_id=data["provider_id"], request_ref=data["request_ref"],
+                                     rating=data["rating"], comment=data.get("comment", ""),
+                                     traveler_phone=data.get("traveler_phone", "")).to_dict()
+
+    def reviews_for(self, provider_id):
+        return [r.to_dict() for r in Review.objects.filter(provider_id=provider_id)]
 
     def alerts(self, destination_slug=None):
         now = timezone.now()

@@ -36,8 +36,15 @@ class BaseRepo:
     def accommodation(self, acc_id):
         return next((a for a in self.accommodations() if str(a["id"]) == str(acc_id)), None)
 
-    def guides(self, destination_slug=None):
+    # ---- service providers (guides, transport, security, health)
+    def providers(self, kind=None, destination_slug=None):
         raise NotImplementedError
+
+    def provider(self, provider_id):
+        return next((p for p in self.providers() if str(p["id"]) == str(provider_id)), None)
+
+    def guides(self, destination_slug=None):
+        return self.providers("guide", destination_slug)
 
     def alerts(self, destination_slug=None):
         raise NotImplementedError
@@ -65,6 +72,28 @@ class BaseRepo:
     def all_bookings(self):
         raise NotImplementedError
 
+    # ---- service requests (guide / transport / escort) and reviews
+    def create_service_request(self, data):
+        raise NotImplementedError
+
+    def get_service_request(self, ref):
+        raise NotImplementedError
+
+    def update_service_request_status(self, ref, status):
+        raise NotImplementedError
+
+    def service_requests_for_phone(self, phone):
+        raise NotImplementedError
+
+    def all_service_requests(self):
+        raise NotImplementedError
+
+    def add_review(self, data):
+        raise NotImplementedError
+
+    def reviews_for(self, provider_id):
+        raise NotImplementedError
+
     # ---- misc
     def create_sos(self, data):
         raise NotImplementedError
@@ -85,11 +114,24 @@ class BaseRepo:
         raise NotImplementedError
 
     def new_ref(self):
+        """4-digit refs for stays."""
         for _ in range(50):
             ref = str(random.randint(1000, 9999))
             if not self.get_booking(ref):
                 return ref
-        return str(random.randint(10000, 99999))
+        return str(random.randint(100000, 999999))
+
+    def new_service_ref(self):
+        """5-digit refs for guide/transport requests (never collide with stays)."""
+        for _ in range(50):
+            ref = str(random.randint(10000, 99999))
+            if not self.get_service_request(ref):
+                return ref
+        return str(random.randint(1000000, 9999999))
+
+
+def provider_covers(p, destination_slug):
+    return destination_slug is None or not p.get("destinations") or destination_slug in p["destinations"]
 
 
 def _with_phone(acc):
@@ -109,10 +151,14 @@ class MemoryRepo(BaseRepo):
         for d in self._destinations:
             d.setdefault("is_demo", False)
         self._accommodations = [_with_phone(a) for a in copy.deepcopy(seed_data.ACCOMMODATIONS)]
-        self._guides = []
-        for g in copy.deepcopy(seed_data.GUIDES):
-            g.setdefault("phone", config.demo_provider_phone())
-            self._guides.append(g)
+        self._providers = []
+        for p in copy.deepcopy(seed_data.PROVIDERS):
+            if p.get("bookable") and not p.get("phone"):
+                p["phone"] = config.demo_provider_phone()
+            p.setdefault("phone", "")
+            self._providers.append(p)
+        self._service_requests = {}
+        self._reviews = []
         self._alerts = copy.deepcopy(seed_data.ALERTS)
         self._bookings = {}
         self._sos = []
@@ -125,8 +171,45 @@ class MemoryRepo(BaseRepo):
     def accommodations(self):
         return self._accommodations
 
-    def guides(self, destination_slug=None):
-        return [g for g in self._guides if destination_slug in (None, g["destination"])]
+    def providers(self, kind=None, destination_slug=None):
+        return [p for p in self._providers if kind in (None, p["kind"]) and provider_covers(p, destination_slug)]
+
+    def create_service_request(self, data):
+        with self._lock:
+            r = dict(data)
+            r.setdefault("ref", self.new_service_ref())
+            r.setdefault("status", "pending")
+            r["created_at"] = now_iso()
+            self._service_requests[r["ref"]] = r
+            return dict(r)
+
+    def get_service_request(self, ref):
+        r = self._service_requests.get(str(ref))
+        return dict(r) if r else None
+
+    def update_service_request_status(self, ref, status):
+        with self._lock:
+            r = self._service_requests.get(str(ref))
+            if not r:
+                return None
+            r["status"] = status
+            return dict(r)
+
+    def service_requests_for_phone(self, phone):
+        from .util import same_phone
+        return sorted((dict(r) for r in self._service_requests.values() if same_phone(r["traveler_phone"], phone)),
+                      key=lambda r: r["created_at"], reverse=True)
+
+    def all_service_requests(self):
+        return [dict(r) for r in self._service_requests.values()]
+
+    def add_review(self, data):
+        rec = dict(data, created_at=now_iso())
+        self._reviews.append(rec)
+        return rec
+
+    def reviews_for(self, provider_id):
+        return [dict(r) for r in self._reviews if str(r["provider_id"]) == str(provider_id)]
 
     def alerts(self, destination_slug=None):
         return [a for a in self._alerts if a.get("destination") in (None, destination_slug)]

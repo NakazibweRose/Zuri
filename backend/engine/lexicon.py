@@ -111,4 +111,11 @@ def label(tag, lang):
     info = TAGS.get(tag)
     if not info:
         return tag
-    return info["label"].get(lang) or info["label"]["en"]
+    if info["label"].get(lang):
+        return info["label"][lang]
+    if lang != "en":
+        from . import translate  # saved machine translation, if any
+        mt = translate.cached(info["label"]["en"], lang)
+        if mt:
+            return mt
+    return info["label"]["en"]

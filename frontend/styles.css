@@ -240,3 +240,19 @@ label.field input, label.field select, label.field textarea {
 .spinner { display: inline-block; width: 18px; height: 18px; border: 3px solid var(--sand-2); border-top-color: var(--forest); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: middle; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; scroll-behavior: auto !important; } }
+
+/* ---------- Trusted providers & ratings */
+.provider { border-bottom: 1px solid var(--sand-2); padding: 12px 0; }
+.provider:last-child { border-bottom: 0; }
+.provider-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.provider .meta { font-size: 13px; color: var(--muted); margin-top: 3px; }
+.stars { color: var(--gold); letter-spacing: 1px; }
+.transport-box { border: 1px dashed #D8CFBE; border-radius: 12px; padding: 10px 14px; display: grid; gap: 10px; }
+.transport-box legend { font-weight: 600; font-size: 14px; padding: 0 6px; }
+form.rate { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.star-input { display: inline-flex; }
+.star-input input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.star-input label > span:first-of-type { font-size: 26px; color: #D8CFBE; cursor: pointer; padding: 0 2px; }
+.star-input label.on > span:first-of-type { color: var(--gold); }
+.star-input input:focus-visible + span { outline: 3px solid var(--gold); border-radius: 4px; }
+.rate-comment { font: inherit; border: 1px solid var(--sand-2); border-radius: 999px; padding: 8px 14px; min-width: 0; flex: 1; }

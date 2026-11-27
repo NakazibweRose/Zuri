@@ -59,7 +59,7 @@ def public_base_url():
     return get("PUBLIC_BASE_URL", "").rstrip("/")
 
 
-def sunbird_token():
+def sunbird_token():  # does not expire (docs.sunbird.ai/authentication)
     return get("SUNBIRD_TOKEN")
 
 
@@ -88,6 +88,12 @@ def demo_provider_phone():
 
 def safety_admin_phone():
     return get("SAFETY_ADMIN_PHONE", "")
+
+
+def helpline():
+    """Fallback enquiries line when a destination has no confirmed site-manager number."""
+    phone = get("HELPLINE_PHONE")
+    return {"name": get("HELPLINE_NAME", f"{app_name()} helpline"), "phone": phone} if phone else None
 
 
 def default_lang():

@@ -5,7 +5,7 @@ from django.db import connection, transaction
 
 from engine import config
 from engine.data import seed_data
-from tourism.models import Accommodation, Booking, Destination, Guide, SafetyAlert
+from tourism.models import Accommodation, Booking, Destination, SafetyAlert, ServiceProvider, ServiceRequest
 
 
 class Command(BaseCommand):
@@ -18,8 +18,9 @@ class Command(BaseCommand):
     def handle(self, *args, **opts):
         if opts["reset"]:
             Booking.objects.all().delete()
+            ServiceRequest.objects.all().delete()
             Accommodation.objects.all().delete()
-            Guide.objects.all().delete()
+            ServiceProvider.objects.all().delete()
             SafetyAlert.objects.all().delete()
             Destination.objects.all().delete()
 
@@ -38,10 +39,16 @@ class Command(BaseCommand):
                 "amenities": a.get("amenities", []), "description": a.get("description", ""),
                 "provider_phone": phone if a.get("bookable") else "", "is_demo": a.get("is_demo", False)})
 
-        for g in seed_data.GUIDES:
-            Guide.objects.update_or_create(id=g["id"], defaults={
-                "destination": dests.get(g["destination"]), "name": g["name"], "languages": g["languages"],
-                "price_per_day_ugx": g.get("price_per_day_ugx"), "phone": phone, "is_demo": True})
+        for p in seed_data.PROVIDERS:
+            obj, _ = ServiceProvider.objects.update_or_create(id=p["id"], defaults={
+                "kind": p["kind"], "name": p["name"], "languages": p.get("languages", []),
+                "description": p.get("description", ""), "vehicle": p.get("vehicle", ""), "capacity": p.get("capacity"),
+                "price_from_ugx": p.get("price_from_ugx"), "price_unit": p.get("price_unit", ""),
+                "phone": p.get("phone") or (phone if p.get("bookable") else ""), "bookable": p.get("bookable", False),
+                "verified": p.get("verified", False), "verified_by": p.get("verified_by", ""),
+                "licence_no": p.get("licence_no", ""), "verified_on": p.get("verified_on"),
+                "is_demo": p.get("is_demo", False)})
+            obj.destinations.set([dests[s] for s in p.get("destinations", []) if s in dests])
 
         for al in seed_data.ALERTS:
             SafetyAlert.objects.update_or_create(id=al["id"], defaults={
@@ -50,7 +57,7 @@ class Command(BaseCommand):
                 "verified": al["verified"], "is_demo": al["is_demo"]})
 
         # We inserted explicit ids: move PostgreSQL sequences past them.
-        sql = connection.ops.sequence_reset_sql(no_style(), [Accommodation, Guide, SafetyAlert])
+        sql = connection.ops.sequence_reset_sql(no_style(), [Accommodation, ServiceProvider, SafetyAlert])
         if sql:
             with connection.cursor() as cur:
                 for stmt in sql:
@@ -58,4 +65,4 @@ class Command(BaseCommand):
 
         self.stdout.write(self.style.SUCCESS(
             f"Seeded {len(seed_data.DESTINATIONS)} destinations, {len(seed_data.ACCOMMODATIONS)} stays, "
-            f"{len(seed_data.GUIDES)} guides. Demo provider phone: {phone}"))
+            f"{len(seed_data.PROVIDERS)} guides/transport/security providers. Demo provider phone: {phone}"))

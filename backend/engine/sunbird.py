@@ -1,7 +1,7 @@
 """Sunbird AI client (Ugandan-language translation, speech-to-text, text-to-speech).
 
 Docs: https://docs.sunbird.ai — get a token at https://api.sunbird.ai and set
-SUNBIRD_TOKEN. Tokens expire (about 7 days), so refresh before the demo.
+SUNBIRD_TOKEN (sign up at https://api.sunbird.ai/register, copy it from https://api.sunbird.ai/keys).
 """
 import logging
 

@@ -37,6 +37,8 @@ Full script: [`docs/demo-script.md`](docs/demo-script.md)
 | Multilingual | Central string table (`backend/engine/i18n.py`), English fallback, machine-translation clearly labelled "MT". |
 | Voice in the web app | Mic button: browser speech for EN/SW/DE/ZH; Sunbird STT for Luganda/Acholi. "Listen" reads answers aloud. |
 | Offline (PWA) | Installable. Previously viewed destinations, results, emergency numbers and saved places work offline (labelled "saved"). Booking requests are queued offline and auto-sent when back online. |
+| Guides, transport & security | Every destination lists local guides, transport and security contacts with **verification** (who verified, licence no., date). Ratings come **only** from travellers with a confirmed request (one per request). Request any provider by web; they confirm by SMS `YES/NO <ref>`. Transport can be added while booking a stay. |
+| Honest answers | Questions the assistant can't answer say so and give the site-manager number (`site_contact_phone` in admin) or the `HELPLINE_PHONE`. No live-weather or safety claims. |
 | Safety | Admin-published advisories with **verified** flag, emergency numbers, SOS from web/USSD/SMS → SMS to safety admin. |
 | Roles & dashboards | Django admin with roles: Tourism Admin, Accommodation Owner (sees only own stays/bookings), Tour Guide, Safety Admin, Community Vendor. Live impact dashboard at `/dashboard/`. |
 | Marketplace-ready | Dockerfile, env-configurable, white-label `APP_NAME`, pricing plans in [`marketplace/listing.md`](marketplace/listing.md). |
@@ -117,6 +119,12 @@ python manage.py runserver 0.0.0.0:8000
 
 **Plan B (no installs at all):** `cd backend && python -m engine.liteserver` serves the same app and callbacks from memory.
 
+### Check your keys and pre-translate (run on your laptop)
+```bash
+python -m engine.check_services                       # ✓/✗ for Africa's Talking, Sunbird, LLM with fixes
+python -m engine.translate_catalog --langs lg ach     # saves Luganda/Acholi translations (commit the JSON)
+```
+
 ### Tests
 ```bash
 cd backend
@@ -141,7 +149,7 @@ Details and troubleshooting: [`docs/africastalking-setup.md`](docs/africastalkin
 
 ## Languages, Sunbird AI and LLM
 
-* `SUNBIRD_TOKEN` enables Luganda/Acholi/Kiswahili translation, speech-to-text and text-to-speech ([Sunbird AI](https://docs.sunbird.ai), built in Kampala). Tokens expire after about 7 days, so refresh it before the demo.
+* `SUNBIRD_TOKEN` enables Luganda/Acholi/Kiswahili translation, speech-to-text and text-to-speech ([Sunbird AI](https://docs.sunbird.ai), built in Kampala). Sign up at https://api.sunbird.ai/register, verify your email, and copy the token from https://api.sunbird.ai/keys. Then run `python -m engine.check_services` and `python -m engine.translate_catalog --langs lg ach`.
 * `LLM_PROVIDER` + `LLM_API_KEY` (optional) make answers more natural. Any OpenAI-compatible API works (Groq and Gemini have free tiers), as does Anthropic.
 * Without either, everything still works with the rule-based engine (English answers for questions; interface in all 6 languages).
 
