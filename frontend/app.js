@@ -10,6 +10,7 @@ const S = {
   config: null,
   chats: {},          // slug -> [{role, content}]
   online: navigator.onLine,
+  credits: {},        // slug -> {author, license, source} for photos
 };
 
 const SUGGEST = {
@@ -192,9 +193,18 @@ async function speak(text, btn) {
 function canSpeak() { return (window.speechSynthesis && langInfo().browser_tts) || feature('server_speech', S.lang); }
 
 /* -------------------------------------------------------------- templates */
+function photoUrl(d) { return d.image_url || (d.slug ? `/images/${d.slug}.jpg` : ''); }
+function photoCredit(slug) {
+  const c = S.credits[slug];
+  return c ? `Photo: ${c.author} · ${c.license}` : '';
+}
 function art(d) {
-  const img = d.image_url ? `<img src="${esc(d.image_url)}" alt="" loading="lazy">` : '';
-  return `<div class="art" aria-hidden="true">${img}<span>${esc(d.icon || '📍')}</span><span class="region">${esc(d.region || '')}</span></div>`;
+  const src = photoUrl(d);
+  const credit = photoCredit(d.slug);
+  // If the photo is missing (or offline and never cached) the image removes itself and the icon shows.
+  const img = src ? `<img src="${esc(src)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('nophoto');this.remove()">` : '';
+  return `<div class="art${src ? '' : ' nophoto'}" aria-hidden="true">${img}<span class="icon">${esc(d.icon || '📍')}</span>
+    <span class="region">${esc(d.region || '')}</span>${credit ? `<span class="credit" title="${esc(credit)}">©</span>` : ''}</div>`;
 }
 function mtBadge(on) { return on ? ` <span class="badge mt" title="${esc(t('mt.notice'))}">MT</span>` : ''; }
 
@@ -347,7 +357,7 @@ async function viewDestination(slug) {
   const suggestions = SUGGEST[S.lang] || SUGGEST.en;
 
   main().innerHTML = `
-    <section class="d-hero"><div class="wrap">
+    <section class="d-hero" id="d-hero"><div class="wrap">
       <a href="javascript:history.back()" style="color:var(--gold)">← ${esc(t('back'))}</a>
       <div class="icon" aria-hidden="true">${esc(d.icon)}</div>
       <h1>${esc(d.name)}</h1>
@@ -400,6 +410,17 @@ async function viewDestination(slug) {
           <p><a href="https://www.openstreetmap.org/?mlat=${d.lat}&mlon=${d.lng}#map=11/${d.lat}/${d.lng}" target="_blank" rel="noopener">${esc(t('dest.map'))} ↗</a></p></div>
       </aside>
     </div>`;
+
+  // Photo as hero background (only if it actually loads).
+  const heroImg = new Image();
+  heroImg.onload = () => {
+    const hero = $('#d-hero'); if (!hero) return;
+    hero.classList.add('has-photo');
+    hero.style.setProperty('--photo', `url("${heroImg.src}")`);
+    const c = S.credits[d.slug];
+    if (c) hero.insertAdjacentHTML('beforeend', `<a class="photo-credit" href="${esc(c.source)}" target="_blank" rel="noopener">${esc(photoCredit(d.slug))}</a>`);
+  };
+  heroImg.src = photoUrl(d);
 
   bindSpeakButtons(main());
   $('#save-offline').addEventListener('click', () => {
@@ -645,6 +666,7 @@ async function init() {
   if (S.config.emergency_contacts) ls.set('emergency', S.config.emergency_contacts);
   const name = S.config.app_name || 'Echo Trail';
   $('#brand-name').textContent = name; $('#footer-name').textContent = name;
+  try { const r = await fetch('/images/credits.json'); if (r.ok) S.credits = await r.json(); } catch { /* no photos yet */ }
   const saved = ls.get('lang', null);
   if (saved) await loadLanguage(saved); else S.strings = ls.get('strings_en', {});
   if (!saved) { try { const b = await api('/api/i18n/en'); S.strings = b.strings; ls.set('strings_en', b.strings); } catch { /* offline */ } }

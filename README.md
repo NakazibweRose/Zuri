@@ -113,6 +113,8 @@ python manage.py runserver 0.0.0.0:8000
 
 > Commit the generated `backend/tourism/migrations/0001_initial.py` after the first `makemigrations`.
 
+**Real photos:** run `python scripts/fetch_images.py` once (needs internet). It downloads a freely-licensed Wikimedia Commons photo per destination into `frontend/images/` with photographer credits. Check them, then commit.
+
 **Plan B (no installs at all):** `cd backend && python -m engine.liteserver` serves the same app and callbacks from memory.
 
 ### Tests

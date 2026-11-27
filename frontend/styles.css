@@ -146,7 +146,16 @@ section.block { padding: 28px 0; }
   height: 140px; display: flex; align-items: center; justify-content: center; font-size: 58px; position: relative;
   background: linear-gradient(135deg, var(--forest) 0%, #2E6B4E 60%, var(--gold) 140%);
 }
+.card .art { height: 170px; }
 .card .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.card .art .icon { display: none; }
+.card .art.nophoto .icon { display: inline; }
+.card .art:not(.nophoto)::after { /* darken the bottom so the region label stays readable */
+  content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,.45), transparent 55%);
+}
+.card .art .region, .card .art .credit { z-index: 1; }
+.card .art .credit { position: absolute; right: 10px; bottom: 10px; color: #fff; font-size: 12px; background: rgba(0,0,0,.35);
+  width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: help; }
 .card .art .region { position: absolute; left: 12px; bottom: 10px; color: #fff; font-size: 12px; background: rgba(0,0,0,.28); padding: 2px 8px; border-radius: 6px; }
 .card .body { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
 .card h3 { margin: 0; }
@@ -158,7 +167,15 @@ section.block { padding: 28px 0; }
 .result-intro { background: var(--white); border-left: 4px solid var(--gold); padding: 14px 18px; border-radius: 12px; box-shadow: var(--shadow); margin-bottom: 18px; }
 
 /* ---------- Destination page */
-.d-hero { background: linear-gradient(160deg, var(--forest), #0D2C1F); color: #fff; padding: 36px 0 28px; }
+.d-hero { position: relative; background: linear-gradient(160deg, var(--forest), #0D2C1F); color: #fff; padding: 36px 0 28px; }
+.d-hero.has-photo {
+  background: linear-gradient(to right, rgba(13,44,31,.92) 0%, rgba(13,44,31,.72) 45%, rgba(13,44,31,.25) 100%),
+              var(--photo) center / cover no-repeat;
+  padding: 56px 0 44px;
+}
+.d-hero.has-photo .icon { display: none; }
+.photo-credit { position: absolute; right: 14px; bottom: 8px; font-size: 11px; color: rgba(255,255,255,.8); text-decoration: none;
+  background: rgba(0,0,0,.35); padding: 2px 8px; border-radius: 6px; max-width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .d-hero h1 { color: #fff; margin-bottom: 8px; }
 .d-hero .icon { font-size: 56px; }
 .d-hero p { color: #D9E6DE; max-width: 70ch; }
