@@ -25,9 +25,8 @@ EMERGENCY_CONTACTS = [
 UWA_SOURCE = "Uganda Wildlife Authority (ugandawildlife.org) — check current tariff"
 
 PARK_FEE_NOTE = (
-    "Park entry is charged per person per day. Foreign non-residents pay roughly "
-    "USD 40–45; East African residents pay lower rates in UGX. Indicative only — "
-    "check the current UWA tariff."
+    "About USD 40–45 per person per day for foreign visitors; lower UGX rates for "
+    "East African residents. Indicative — check the UWA tariff."
 )
 
 DESTINATIONS = [

@@ -283,25 +283,39 @@ function trustBadge(p) {
 }
 function providerCard(p, slug) {
   const rating = p.rating_count
-    ? `<span class="stars" aria-label="${p.rating_avg} / 5">${stars(p.rating_avg)}</span> ${p.rating_avg} · ${p.rating_count} ${esc(t('trust.reviews'))}`
-    : `<span class="muted">${esc(t('trust.no_reviews'))}</span>`;
+    ? `<span class="stars" aria-label="${p.rating_avg} / 5">★</span> ${p.rating_avg} (${p.rating_count})`
+    : esc(t('trust.no_reviews'));
+  const langs = (p.languages || []).slice(0, 3).join(', ');
+  const price = p.price_from_ugx ? `${ugx(p.price_from_ugx)} ${esc(p.price_unit || '')}` : '';
   const verifiedLine = p.verified && p.verified_by
-    ? `<div class="meta">${esc(t('trust.verified_by'))}: ${esc(p.verified_by)}${p.licence_no ? ' · ' + esc(t('trust.licence')) + ' ' + esc(p.licence_no) : ''}${p.verified_on ? ' · ' + esc(p.verified_on) : ''}</div>` : '';
+    ? `<div>${esc(t('trust.verified_by'))}: ${esc(p.verified_by)}${p.licence_no ? ' · ' + esc(t('trust.licence')) + ' ' + esc(p.licence_no) : ''}${p.verified_on ? ' · ' + esc(p.verified_on) : ''}</div>`
+    : `<div>${esc(t('trust.not_verified'))}</div>`;
+  const review = (p.recent_reviews || []).find(r => r.comment);
   const action = p.bookable
     ? `<a class="btn small gold" href="#/service/${p.id}?d=${esc(slug || '')}">${esc(p.kind === 'transport' ? t('svc.request_transport') : p.kind === 'guide' ? t('svc.request_guide') : t('svc.request'))}</a>`
-    : (p.public_phone ? `<a class="btn small danger" href="tel:${esc(p.public_phone)}">📞 ${esc(t('trust.call'))} ${esc(p.public_phone)}</a>` : '');
+    : (p.public_phone ? `<a class="btn small danger" href="tel:${esc(p.public_phone)}">📞 ${esc(p.public_phone)}</a>` : '');
   return `<div class="provider">
-      <div class="provider-head"><strong>${esc(p.name)}</strong> ${trustBadge(p)} ${p.is_demo ? `<span class="badge">${esc(t('demo.badge'))}</span>` : ''}</div>
-      ${p.description ? `<div class="meta">${esc(p.description)}</div>` : ''}
-      <div class="meta">${p.vehicle ? '🚙 ' + esc(p.vehicle) + (p.capacity ? ` (${p.capacity})` : '') + ' · ' : ''}${(p.languages || []).length ? '🗣️ ' + esc(p.languages.join(', ')) : ''}${p.price_from_ugx ? ' · ' + esc(t('stay.from')) + ' ' + ugx(p.price_from_ugx) + ' ' + esc(p.price_unit || '') : ''}</div>
-      ${verifiedLine}
-      <div class="meta">${rating}</div>
-      ${(p.recent_reviews || []).filter(r => r.comment).slice(0, 1).map(r => `<div class="meta">“${esc(r.comment)}”</div>`).join('')}
-      ${action ? `<div style="margin-top:6px">${action}</div>` : ''}
+      <div class="provider-top">
+        <div>
+          <div class="provider-head"><strong>${esc(p.name)}</strong> ${p.verified ? trustBadge(p) : ''} ${p.is_demo ? `<span class="badge">${esc(t('demo.badge'))}</span>` : ''}</div>
+          <div class="meta">${[langs && '🗣️ ' + esc(langs), price, rating].filter(Boolean).join(' · ')}</div>
+        </div>
+        ${action}
+      </div>
+      <details class="tiny"><summary>${esc(t('more.details'))}</summary>
+        <div class="meta">${p.description ? `<div>${esc(p.description)}</div>` : ''}${p.vehicle ? `<div>🚙 ${esc(p.vehicle)}${p.capacity ? ` (${p.capacity})` : ''}</div>` : ''}
+        ${verifiedLine}${review ? `<div>“${esc(review.comment)}”</div>` : ''}</div>
+      </details>
     </div>`;
 }
+function showMore(items, n) {
+  if (!items.length) return '<p class="meta">–</p>';
+  const rest = items.slice(n);
+  return items.slice(0, n).join('') + (rest.length
+    ? `<details class="more"><summary>${esc(t('more.show_all'))} (${items.length})</summary>${rest.join('')}</details>` : '');
+}
 function providerList(list, slug) {
-  return (list || []).map(p => providerCard(p, slug)).join('') || '<p class="muted">–</p>';
+  return showMore((list || []).map(p => providerCard(p, slug)), 2);
 }
 function enquiriesHtml(e) {
   if (!e) return '';
@@ -401,21 +415,22 @@ async function viewDestination(slug) {
     return;
   }
   const mt = f => (d.machine_translated_fields || []).includes(f) ? mtBadge(true) : '';
-  const list = arr => arr?.length ? `<ul class="clean">${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="muted">–</p>';
-  const fact = (key, val, field) => val ? `<div class="fact"><h3>${esc(t(key))}</h3><p>${esc(val)}${mt(field)}</p></div>` : '';
-  const stays = (d.stays || []).map(s => `<div class="stay"><div>
+  const chips = arr => (arr || []).map(x => `<span class="chip-sm">${esc(x)}</span>`).join('');
+  const kv = (key, val, field) => val ? `<div class="kv"><h3>${esc(t(key))}</h3><p>${esc(val)}${mt(field)}</p></div>` : '';
+  const stayRow = s => `<div class="stay"><div>
         <strong>${esc(s.name)}</strong> ${s.is_demo ? `<span class="badge">${esc(t('demo.badge'))}</span>` : ''}
-        <div class="meta">${esc(s.kind)} · ${s.distance_km} ${esc(t('stay.km'))}${s.price_from_ugx ? ` · ${esc(t('stay.from'))} ${ugx(s.price_from_ugx)} ${esc(t('stay.per_night'))}` : ''}</div></div>
-        ${s.bookable ? `<a class="btn small gold" href="#/book/${s.id}?d=${esc(d.slug)}">${esc(t('stay.book'))}</a>` : `<span class="muted" style="font-size:13px">${esc(t('stay.info_only'))}</span>`}
-      </div>`).join('') || '<p class="muted">–</p>';
-  const guides = providerList(d.guides, d.slug);
-  const transport = providerList(d.transport, d.slug);
-  const security = providerList(d.security, d.slug);
+        <div class="meta">${esc(s.kind)} · ${s.distance_km} ${esc(t('stay.km'))}${s.price_from_ugx ? ` · ${ugx(s.price_from_ugx)} ${esc(t('stay.per_night'))}` : ''}</div></div>
+        ${s.bookable ? `<a class="btn small gold" href="#/book/${s.id}?d=${esc(d.slug)}">${esc(t('stay.book'))}</a>` : `<span class="meta">${esc(t('stay.info_only'))}</span>`}
+      </div>`;
+  const stays = showMore((d.stays || []).map(stayRow), 3);
+  const guides = showMore((d.guides || []).map(p => providerCard(p, d.slug)), 2);
+  const transport = showMore((d.transport || []).map(p => providerCard(p, d.slug)), 2);
+  const security = (d.security || []).map(p => providerCard(p, d.slug)).join('');
   const alerts = (d.alerts || []).map(a => `<div class="alert ${esc(a.level)} ${a.verified ? 'verified' : ''}">
-        <strong>${esc(a.title)}</strong> ${a.verified ? `<span class="badge verified">${esc(t('safety.verified'))}</span>` : `<span class="badge">${esc(a.is_demo ? t('demo.badge') : t('safety.general'))}</span>`}
-        <div>${esc(a.message)}</div>${a.source ? `<small class="muted">${esc(a.source)}</small>` : ''}</div>`).join('') || `<p class="muted">${esc(t('safety.no_alerts'))}</p>`;
+        <strong>${esc(a.title)}</strong> ${a.verified ? `<span class="badge verified">✓</span>` : (a.is_demo ? `<span class="badge">${esc(t('demo.badge'))}</span>` : '')}
+        <div>${esc(a.message)}</div></div>`).join('') || `<p class="meta">${esc(t('safety.no_alerts'))}</p>`;
   const bbox = [d.lng - 0.15, d.lat - 0.1, d.lng + 0.15, d.lat + 0.1].join(',');
-  const suggestions = SUGGEST[S.lang] || SUGGEST.en;
+  const suggestions = (SUGGEST[S.lang] || SUGGEST.en).slice(0, 3);
 
   main().innerHTML = `
     <section class="d-hero" id="d-hero"><div class="wrap">
@@ -423,7 +438,7 @@ async function viewDestination(slug) {
       <div class="icon" aria-hidden="true">${esc(d.icon)}</div>
       <h1>${esc(d.name)}</h1>
       <p>${esc(d.summary)}${mtBadge(d.summary_machine_translated)}</p>
-      <div>${(d.tag_labels || []).slice(0, 6).map(x => `<span class="tag">${esc(x)}</span>`).join('')}</div>
+      <div>${(d.tag_labels || []).slice(0, 5).map(x => `<span class="tag">${esc(x)}</span>`).join('')}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
         <button class="btn small gold" id="save-offline">⬇️ ${esc(t('dest.save_offline'))}</button>
         ${canSpeak() ? `<button class="btn small ghost" style="color:#fff;border-color:#fff" data-speak="${esc(d.name + '. ' + d.summary)}">🔊 ${esc(t('voice.listen'))}</button>` : ''}
@@ -435,7 +450,7 @@ async function viewDestination(slug) {
         <div class="panel" id="ask-panel">
           <h2>💬 ${esc(t('dest.ask'))}</h2>
           <div class="chat" id="chat" aria-live="polite"></div>
-          <div class="suggest">${suggestions.map(s => `<button class="chip light" data-ask="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+          <div class="suggest">${suggestions.map(q => `<button class="chip light" data-ask="${esc(q)}">${esc(q)}</button>`).join('')}</div>
           <form class="ask-row" id="ask-form">
             <label class="sr-only" for="ask">${esc(t('dest.ask'))}</label>
             <input id="ask" placeholder="${esc(t('dest.ask_placeholder'))}" autocomplete="off">
@@ -445,37 +460,46 @@ async function viewDestination(slug) {
           <div class="voice-hint" id="ask-hint" style="color:var(--muted)"></div>
         </div>
         <div class="panel"><h2>${esc(t('dest.overview'))}</h2>
-          <p>${esc(d.description)}${mt('description')}</p>
-          <div class="facts">
-            <div class="fact"><h3>${esc(t('dest.activities'))}</h3>${list(d.activities)}</div>
-            ${d.wildlife?.length ? `<div class="fact"><h3>${esc(t('dest.wildlife'))}</h3><p>${esc(d.wildlife.join(', '))}</p></div>` : ''}
-            ${fact('dest.best_time', d.best_time, 'best_time')}
-            ${fact('dest.hours', d.hours, 'hours')}
-            ${fact('dest.fees', d.fees, 'fees')}
-            ${fact('dest.getting_there', d.how_to_get_there, 'how_to_get_there')}
-            ${fact('dest.accessibility', d.accessibility, 'accessibility')}
-            <div class="fact"><h3>${esc(t('dest.protocols'))}</h3>${list(d.protocols)}</div>
-            <div class="fact"><h3>${esc(t('dest.sources'))}</h3><p class="muted">${esc((d.sources || []).join(' · '))}</p></div>
+          <p class="clamp" id="desc">${esc(d.description)}${mt('description')}</p>
+          <button class="link-btn" id="read-more" hidden>${esc(t('more.read_more'))}</button>
+          <h3 class="sub">${esc(t('dest.activities'))}</h3><div class="chips-row">${chips(d.activities)}</div>
+          ${d.wildlife?.length ? `<h3 class="sub">${esc(t('dest.wildlife'))}</h3><div class="chips-row">${chips(d.wildlife)}</div>` : ''}
+          <div class="map-wrap">
+            ${S.online ? `<iframe class="map" title="${esc(d.name)} map" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${d.lat},${d.lng}"></iframe>` : ''}
+            <a class="meta" href="https://www.openstreetmap.org/?mlat=${d.lat}&mlon=${d.lng}#map=11/${d.lat}/${d.lng}" target="_blank" rel="noopener">🗺️ ${esc(t('dest.map'))} ↗</a>
           </div>
+          <div class="kv-grid">
+            ${kv('dest.best_time', d.best_time, 'best_time')}
+            ${kv('dest.getting_there', d.how_to_get_there, 'how_to_get_there')}
+            ${kv('dest.fees', d.fees, 'fees')}
+            ${kv('dest.hours', d.hours, 'hours')}
+          </div>
+          <details class="more"><summary>${esc(t('more.practical'))}</summary>
+            <div class="kv-grid">
+              ${kv('dest.accessibility', d.accessibility, 'accessibility')}
+              ${(d.protocols || []).length ? `<div class="kv"><h3>${esc(t('dest.protocols'))}</h3><ul class="clean">${d.protocols.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+            </div>
+            <p class="meta">${esc(t('dest.sources'))}: ${esc((d.sources || []).join(' · '))}</p>
+          </details>
         </div>
       </div>
       <aside>
         <div class="panel"><h2>🛏️ ${esc(t('dest.stays'))}</h2>${stays}</div>
         <div class="panel"><h2>🧭 ${esc(t('dest.guides'))}</h2>${guides}</div>
-        <div class="panel"><h2>🚙 ${esc(t('dest.transport'))}</h2>${transport}
-          <p class="muted" style="font-size:13px">${esc(d.how_to_get_there || '')}</p></div>
+        <div class="panel"><h2>🚙 ${esc(t('dest.transport'))}</h2>${transport}</div>
         <div class="panel"><h2>🆘 ${esc(t('dest.safety'))}</h2>
-          <h3 style="font-size:14px">${esc(t('safety.emergency'))}</h3>${emergencyBlock()}
-          <h3 style="font-size:14px;margin-top:14px">${esc(t('safety.alerts'))}</h3>${alerts}
-          <h3 style="font-size:14px;margin-top:14px">${esc(t('dest.security'))}</h3>${security}
-          ${d.enquiries ? `<p style="margin-top:10px">${enquiriesHtml(d.enquiries)}</p>` : ''}
-          <p class="muted" style="font-size:13px">${esc(t('safety.disclaimer'))}</p>
-          <details class="muted" style="font-size:13px"><summary>ℹ️ ${esc(t('trust.verified'))}?</summary>${esc(t('trust.how'))}</details></div>
-        <div class="panel"><h2>🗺️ ${esc(t('dest.map'))}</h2>
-          ${S.online ? `<iframe class="map" title="${esc(d.name)} map" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${d.lat},${d.lng}"></iframe>` : ''}
-          <p><a href="https://www.openstreetmap.org/?mlat=${d.lat}&mlon=${d.lng}#map=11/${d.lat}/${d.lng}" target="_blank" rel="noopener">${esc(t('dest.map'))} ↗</a></p></div>
+          ${emergencyBlock()}
+          ${d.enquiries ? `<p style="margin:10px 0 0">${enquiriesHtml(d.enquiries)}</p>` : ''}
+          <h3 class="sub">${esc(t('safety.alerts'))}</h3>${alerts}
+          ${security ? `<details class="more"><summary>${esc(t('dest.security'))} (${(d.security || []).length})</summary>${security}</details>` : ''}
+          <details class="more"><summary>ℹ️ ${esc(t('more.how_verify'))}</summary><p class="meta">${esc(t('trust.how'))} ${esc(t('safety.disclaimer'))}</p></details>
+        </div>
       </aside>
     </div>`;
+  // "Read more" only when the description is actually cut off
+  const desc = $('#desc'), more = $('#read-more');
+  if (desc.scrollHeight > desc.clientHeight + 4) more.hidden = false;
+  more.addEventListener('click', () => { desc.classList.remove('clamp'); more.hidden = true; });
 
   // Photo as hero background (only if it actually loads).
   const heroImg = new Image();
