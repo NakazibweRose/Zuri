@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Echo Trail — Discover More. Travel Freely. Experience Everything.</title>
+  <meta name="description" content="Multilingual, voice-first tourism discovery for Uganda. Tell us what you want to experience.">
+  <meta name="theme-color" content="#123B2A">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div id="offline-banner" class="offline-banner" role="status" hidden></div>
+  <header class="topbar">
+    <a href="#/" class="brand" aria-label="Echo Trail home">
+      <img src="/icons/icon.svg" alt="" width="32" height="32">
+      <span class="brand-name" id="brand-name">Echo Trail</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="#/" data-i18n="nav.discover">Discover</a>
+      <a href="#/plan" data-i18n="nav.plan">Plan a trip</a>
+      <a href="#/safety" data-i18n="nav.safety">Safety</a>
+      <a href="#/bookings" data-i18n="nav.bookings">My bookings</a>
+    </nav>
+    <label class="lang-select">
+      <span class="sr-only" data-i18n="lang.choose">Choose your language</span>
+      <select id="lang-select" aria-label="Language"></select>
+    </label>
+  </header>
+
+  <main id="main" tabindex="-1"></main>
+
+  <nav class="tabbar" aria-label="Main (mobile)">
+    <a href="#/"><span aria-hidden="true">🔎</span><span data-i18n="nav.discover">Discover</span></a>
+    <a href="#/plan"><span aria-hidden="true">🗺️</span><span data-i18n="nav.plan">Plan</span></a>
+    <a href="#/safety"><span aria-hidden="true">🆘</span><span data-i18n="nav.safety">Safety</span></a>
+    <a href="#/bookings"><span aria-hidden="true">🧾</span><span data-i18n="nav.bookings">Bookings</span></a>
+  </nav>
+
+  <footer class="footer">
+    <p><strong id="footer-name">Echo Trail</strong> · <span data-i18n="app.tagline">Discover More. Travel Freely. Experience Everything.</span></p>
+    <p class="muted">Also on any phone: dial our USSD code, text us, or call our voice line. Built on Africa's Talking · Ugandan languages by Sunbird AI.</p>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Echo Trail">
+  <rect width="512" height="512" rx="112" fill="#123B2A"/>
+  <!-- echo / voice rings -->
+  <path d="M256 120a136 136 0 0 1 136 136" fill="none" stroke="#D6A64F" stroke-width="22" stroke-linecap="round" opacity=".45"/>
+  <path d="M256 168a88 88 0 0 1 88 88" fill="none" stroke="#D6A64F" stroke-width="22" stroke-linecap="round" opacity=".75"/>
+  <!-- winding trail -->
+  <path d="M150 400c40-60 120-40 140-100s-40-80-10-130" fill="none" stroke="#F5F0E6" stroke-width="30" stroke-linecap="round"/>
+  <path d="M150 400c40-60 120-40 140-100s-40-80-10-130" fill="none" stroke="#123B2A" stroke-width="8" stroke-linecap="round" stroke-dasharray="2 26"/>
+  <!-- destination pin -->
+  <circle cx="280" cy="170" r="30" fill="#D6A64F"/>
+  <circle cx="280" cy="170" r="11" fill="#123B2A"/>
+</svg>
