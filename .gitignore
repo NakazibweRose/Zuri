@@ -1,0 +1,24 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+
+# django
+backend/db.sqlite3
+backend/staticfiles/
+*.sqlite3
+
+# misc
+node_modules/
+.DS_Store
+.idea/
+.vscode/
+*.log
