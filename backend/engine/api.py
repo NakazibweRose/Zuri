@@ -121,8 +121,8 @@ def handle(repo, method, path, query=None, body=b"", content_type="", headers=No
 
     try:
         # ------------------------------------------------------------- Africa's Talking
-        if path == "/at/ussd" and method == "POST":
-            f = _form(body)
+        if path == "/at/ussd" and method in ("POST", "GET"):
+            f = _form(body) if method == "POST" else dict(query)
             return 200, "text/plain; charset=utf-8", ussd.handle(repo, f.get("sessionId", ""), f.get("phoneNumber", ""),
                                                                f.get("text", ""), f.get("serviceCode", ""))
         if path == "/at/sms" and method == "POST":
